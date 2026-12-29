@@ -41,33 +41,30 @@ gif shooting_stars 20 48
 gif confetti_shapes 20 128
 gif confetti_rain 20 128
 gif fire 12 56
-gif text 20 48
-gif text_morph 20 96
-gif text_pointer 20 48
-gif shape 20 96
-gif shape_image 20 96
-gif swarm 20 64
-gif bokeh 15 128
-gif smoke 15 48
-gif smoke_plume 15 48
-gif warp 20 48
-gif warp_accelerating 20 48
+# The new ones are busier still (dithered gradients, shimmering dots).
+gif text 15 24
+gif text_morph 15 32
+gif shape 15 32
+gif swarm 15 32
+gif bokeh 12 96
+gif smoke 10 24
+gif warp 15 32
 gif trail 20 96
 
 # Hero: six effects in a 3x2 grid, looping. Every input is cut to the same
 # length so the palette pass sees a finite stream.
-seconds=3.6
+seconds=4.4
 tile() {
   printf -- '-stream_loop -1 -t %s -framerate 30 -i %s/%s/f_%%04d.png ' \
     "$seconds" "$frames" "$1"
 }
 # shellcheck disable=SC2046
 ffmpeg -y -loglevel error \
-  $(tile confetti) $(tile snow) $(tile fireworks) \
-  $(tile network) $(tile fireflies) $(tile rain) \
+  $(tile confetti) $(tile text_morph) $(tile fireworks) \
+  $(tile swarm) $(tile snow) $(tile network) \
   -filter_complex "\
 [0]scale=280:-1:flags=lanczos[a];[1]scale=280:-1:flags=lanczos[b];[2]scale=280:-1:flags=lanczos[c];\
 [3]scale=280:-1:flags=lanczos[d];[4]scale=280:-1:flags=lanczos[e];[5]scale=280:-1:flags=lanczos[f];\
-[a][b][c][d][e][f]xstack=inputs=6:layout=0_0|w0_0|w0+w1_0|0_h0|w0_h0|w0+w1_h0,$(palette 15 160)" \
+[a][b][c][d][e][f]xstack=inputs=6:layout=0_0|w0_0|w0+w1_0|0_h0|w0_h0|w0+w1_h0,$(palette 12 128)" \
   "$out/hero.gif"
 printf '%-18s %s\n' "hero" "$(du -h "$out/hero.gif" | cut -f1)"

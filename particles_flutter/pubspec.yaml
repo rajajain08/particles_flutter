@@ -19,7 +19,7 @@ topics:
   - celebration
 
 screenshots:
-  - description: Six of the ready-made effects - confetti, snow, fireworks, particle network, fireflies and rain.
+  - description: Six of the ready-made effects - confetti, text made of particles, fireworks, a flock, snow and a particle network.
     path: doc/previews/hero.gif
   - description: ParticleEffect.confetti - tumbling paper fired from two cannons.
     path: doc/previews/confetti.gif

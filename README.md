@@ -13,7 +13,7 @@ Confetti, snow, fireworks, fire, smoke, floating hearts, sparkles, rain, falling
 
 [**Live demo**](https://particles-flutter.vercel.app) · [API reference](https://pub.dev/documentation/particles_flutter/latest/) · [Examples](https://pub.dev/packages/particles_flutter/example) · [Changelog](https://pub.dev/packages/particles_flutter/changelog)
 
-<img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/hero.gif" alt="Confetti, snow, fireworks, a particle network, fireflies and rain made with particles_flutter" width="840"/>
+<img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/hero.gif" alt="Confetti, text made of particles, fireworks, a flock, snow and a particle network made with particles_flutter" width="840"/>
 
 </div>
 

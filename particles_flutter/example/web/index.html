@@ -6,9 +6,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <title>particles_flutter — particle effects for Flutter: confetti, snow, fireworks, hearts (live demo)</title>
-  <meta name="description" content="Live demo of particles_flutter, a Flutter package for particle effects. One-line confetti, snow, rain, fireworks, floating hearts, sparkles, petals, starfield, shooting stars, fireflies, bubbles and animated particle network backgrounds, plus a customisable particle engine with physics, emitters, trails and touch interaction. Works on iOS, Android, web and desktop.">
-  <meta name="keywords" content="flutter particles, flutter confetti, flutter snow animation, flutter fireworks, flutter particle background, particles.js flutter, flutter particle system, flutter animation package, dart particles">
+  <title>particles_flutter — particle effects for Flutter: confetti, snow, fireworks, text made of particles (live demo)</title>
+  <meta name="description" content="Live demo of particles_flutter, a Flutter package for particle effects. One-line confetti, snow, rain, fireworks, fire, smoke, floating hearts, sparkles, petals, starfield, warp speed, bokeh, fireflies, bubbles, text and logos made of particles, flocking swarms, cursor trails and animated particle network backgrounds, plus a customisable particle engine with physics, springs, flocking, emitters, trails and pointer interaction. Works on iOS, Android, web and desktop.">
+  <meta name="keywords" content="flutter particles, flutter confetti, flutter snow animation, flutter fireworks, flutter particle background, particles.js flutter, flutter particle text, flutter boids flocking, flutter cursor trail, flutter particle system, flutter animation package, dart particles">
   <meta name="author" content="Raja Jain">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <link rel="canonical" href="https://particles-flutter.vercel.app/">
@@ -119,11 +119,12 @@
     <h1>particles_flutter — particle effects for Flutter</h1>
     <p>
       <strong>particles_flutter</strong> is an open-source Flutter package for particle
-      animations: confetti, snow, rain, fireworks, floating hearts, sparkles, falling petals,
-      starfields, shooting stars, fireflies, bubbles, embers and connected
+      animations: confetti, snow, rain, fireworks, fire, smoke, floating hearts, sparkles,
+      falling petals, starfields, shooting stars, warp speed, bokeh lights, fireflies, bubbles,
+      embers, text and logos made of particles, flocking swarms, cursor trails and connected
       &ldquo;particle network&rdquo; backgrounds. Use a ready-made effect in one
-      line, or build your own with a fast particle engine that has physics, emitters,
-      trails and touch interaction. It runs on iOS, Android, web, macOS, Windows and Linux
+      line, or build your own with a fast particle engine that has physics, springs,
+      flocking, emitters, trails and a pointer that repels, attracts or swirls the particles. It runs on iOS, Android, web, macOS, Windows and Linux
       and has no dependencies beyond Flutter.
     </p>
     <div class="loading" aria-live="polite">
@@ -153,8 +154,15 @@ const ParticleEffect.sparkles()
 const ParticleEffect.bubbles()
 const ParticleEffect.embers()
 const ParticleEffect.fire()
+const ParticleEffect.smoke()
+const ParticleEffect.bokeh()
+const ParticleEffect.warp()
 const ParticleEffect.hearts()
 const ParticleEffect.network()
+const ParticleEffect.swarm()
+const ParticleEffect.text(text: 'HELLO')
+const ParticleEffect.shape(icon: Icons.favorite)
+const ParticleEffect.trail(child: MyPage())
 const ParticleEffect.fireworks()
 const ParticleEffect.confetti()
 const ParticleEffect.emoji(emojis: ['❤️', '✨'], rising: true)
@@ -173,14 +181,15 @@ const ParticleEffect.images(images: [AssetImage('assets/leaf.png')])</code></pre
 
     <h2>What is in the package</h2>
     <ul>
-      <li><code>ParticleEffect</code> — sixteen ready-made effects: snow, rain, confetti, fireworks, fire, hearts, sparkles, petals, starfield, shooting stars, fireflies, bubbles, embers, network, emoji and your own images.</li>
+      <li><code>ParticleEffect</code> — twenty-three ready-made effects: snow, rain, confetti, fireworks, fire, smoke, hearts, sparkles, petals, starfield, shooting stars, warp, bokeh, fireflies, bubbles, embers, network, swarm, text, shape, trail, emoji and your own images.</li>
       <li><code>showConfetti(context)</code> and <code>showParticleEffect</code> — play an effect over the whole screen from anywhere; it removes itself.</li>
       <li><code>Particles</code> — the engine widget. Animates any list of particles; fills its parent; never blocks taps.</li>
       <li>Shapes — circle, rectangle, rounded rectangle, triangle, oval, image, any path (stars, hearts), text and emoji, flipping confetti paper.</li>
       <li>Lifetime animation — color, gradient, scale and opacity over a particle&rsquo;s life, plus motion trails and glow.</li>
       <li><code>BurstEmitter</code> and <code>Emitter</code> — explosions on demand or on a schedule, and continuous streams from a point or region.</li>
-      <li><code>ParticlePhysics</code> — gravity, wind, drag, turbulence, steering and attractors that can follow the pointer.</li>
-      <li><code>ParticleInteraction</code> — taps and the mouse cursor push particles away.</li>
+      <li><code>ParticlePhysics</code> — gravity, wind, drag, turbulence, steering, attractors, and springs that pull particles to a target so they form and morph shapes.</li>
+      <li><code>Flock</code> — the boids flocking algorithm for any particle list: birds, fish, swarms.</li>
+      <li><code>ParticleInteraction</code> — the pointer pushes particles away, gathers them or stirs them, and can be joined to them by lines.</li>
       <li><code>ParticleShapeSampler</code> — arrange particles into text, icons or images.</li>
     </ul>
 
