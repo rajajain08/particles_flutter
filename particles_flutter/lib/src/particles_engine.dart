@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -63,10 +64,11 @@ import 'package:particles_flutter/src/utils/particle_physics.dart';
 /// * **The particle list is read once.** [particles] is captured when the
 ///   widget is first laid out, so it is safe to build the list inline in
 ///   `build` — a parent rebuild never restarts the scene. To swap in a
-///   different set of particles, give the widget a new [Key]. Replacing
-///   *elements* of the same list in place is picked up on the next frame.
-///   Everything else (physics, bounds, emitter position, connection style,
-///   …) is read live.
+///   different set of particles, give the widget a new [Key]. The list
+///   itself stays live, though: replace *elements* of it in place, add to
+///   it or remove from it, with or without a [particleEmitter], and the
+///   next frame shows the change (see [particles]). Everything else
+///   (physics, bounds, emitter position, connection style, …) is read live.
 /// * **No intrinsic size.** Without an explicit [width] and [height] the
 ///   widget measures its parent with a `LayoutBuilder`, so it cannot be a
 ///   child of `IntrinsicWidth`/`IntrinsicHeight`.
@@ -89,6 +91,7 @@ class Particles extends StatefulWidget {
     this.particleEmitter,
     this.particlePhysics,
     this.boundType = BoundType.None,
+    this.restitution = 1,
     this.interaction,
     this.burstEmitters = const [],
     this.onParticleExpired,
@@ -101,7 +104,9 @@ class Particles extends StatefulWidget {
     this.random,
     this.batched = true,
     this.blendMode = BlendMode.srcOver,
-  }) : assert(timeScale >= 0, 'timeScale cannot be negative');
+  })  : assert(timeScale >= 0, 'timeScale cannot be negative'),
+        assert(restitution >= 0 && restitution <= 1,
+            'restitution must be between 0 and 1');
 
   /// Height of the canvas in logical pixels. `null` (the default) or
   /// `double.infinity` fills the height offered by the parent.
@@ -120,6 +125,29 @@ class Particles extends StatefulWidget {
   ///
   /// The list is captured once — see the class documentation. Pass
   /// `const []` when the scene only uses [burstEmitters].
+  ///
+  /// ## Editing the list while the scene runs
+  ///
+  /// The engine keeps reading the list it was given, so a (growable) list
+  /// can be edited in place and the next frame shows the result:
+  ///
+  /// ```dart
+  /// particles[3] = star;       // shown as it is: give it a position
+  /// particles.add(another);    // scattered, or released by the emitter
+  /// particles.remove(old);     // gone
+  /// ```
+  ///
+  /// * **Replace** an entry and the new particle takes its place where
+  ///   *it* is — set its `position` (to the old particle's, say).
+  /// * **Add** an entry and the engine places it: at a random point of the
+  ///   canvas, or, with a [particleEmitter], at the emitter when its turn
+  ///   comes.
+  /// * **Remove** an entry and it is gone from the canvas.
+  ///
+  /// With a [particleEmitter] the particles on the canvas are the front of
+  /// this list: the emitter releases it from the first entry on. Entries
+  /// behind the last released one are waiting, wherever they came from;
+  /// removing an entry in front of them does not release anything early.
   final List<Particle> particles;
 
   /// What happens when a particle reaches the edge of the canvas:
@@ -127,10 +155,40 @@ class Particles extends StatefulWidget {
   /// * [BoundType.none] — it leaves (and is recycled by a recycling
   ///   [particleEmitter]). The default.
   /// * [BoundType.wrapAround] — it re-enters from the opposite edge.
-  /// * [BoundType.bounce] — it bounces back.
+  /// * [BoundType.bounce] — it bounces back, keeping as much of its speed
+  ///   as [restitution] says.
   final BoundType boundType;
 
-  /// Lets taps and (on desktop/web) the mouse cursor push particles away.
+  /// How much of its speed a particle keeps when it bounces off an edge
+  /// with [BoundType.bounce], from `1` (all of it: a perfect bounce, the
+  /// default) down to `0` (none: it stops against the edge).
+  ///
+  /// Anything below `1` lets a scene with gravity come to rest. Each
+  /// bounce is lower than the one before, and an edge that takes speed is
+  /// also rough: a particle sliding along an edge it is pressed against
+  /// (by gravity, say) is slowed by friction until it lies still, with a
+  /// `currentVelocity` of zero. A particle lying still stops turning, too.
+  /// (The friction coefficient is a quarter of what the bounce loses,
+  /// `(1 - restitution) / 4`; at `1` the edges are perfectly smooth.)
+  ///
+  /// ```dart
+  /// // Balls that drop, bounce lower and lower, and settle on the floor.
+  /// Particles(
+  ///   boundType: BoundType.bounce,
+  ///   restitution: 0.6,
+  ///   particlePhysics: const ParticlePhysics(gravityScale: 900),
+  ///   particles: balls,
+  /// )
+  /// ```
+  ///
+  /// Around `0.8` is a rubber ball, `0.5` a wooden one, `0.2` paper.
+  /// Particles fired by [burstEmitters] are not affected: they never meet
+  /// the edges.
+  final double restitution;
+
+  /// Lets the pointer act on the particles: a tap and (on desktop/web) the
+  /// mouse cursor push them away, gather them or stir them, and lines can
+  /// join the pointer to the particles around it.
   ///
   /// See [ParticleInteraction].
   final ParticleInteraction? interaction;
@@ -152,6 +210,10 @@ class Particles extends StatefulWidget {
   /// Whether the scene has an emitter is decided when the widget is first
   /// laid out; the emitter's settings (position, `recycles`, …) are read
   /// live, so a rebuild can move it.
+  ///
+  /// The emitter works through [particles] from the front, and what is on
+  /// the canvas is always the released front of that same list — so the
+  /// list can be edited while the scene runs, as described at [particles].
   final Emitter? particleEmitter;
 
   /// Forces applied to [particles] every frame: gravity, wind, drag,
@@ -184,6 +246,12 @@ class Particles extends StatefulWidget {
   /// read and write `position`, `currentVelocity`, `target`, `rotation` of
   /// any particle.
   ///
+  /// The list is the one given to [particles]. With a [particleEmitter] it
+  /// is the part of that list released so far: replacing an entry of it
+  /// replaces the entry of your list, removing one removes it there, and
+  /// adding one puts a particle on the canvas at once (add to your own
+  /// list instead to have the emitter release it).
+  ///
   /// ```dart
   /// Particles(
   ///   particles: dots,
@@ -205,7 +273,9 @@ class Particles extends StatefulWidget {
 
   /// Freezes the simulation. While paused the widget schedules no frames at
   /// all, so it costs nothing. ([interaction] still responds: a tap can
-  /// push frozen particles.)
+  /// push frozen particles and the lines to the pointer follow it. The
+  /// attract and swirl modes are forces, so they wait for the scene to
+  /// run again.)
   ///
   /// To respect the platform's reduced-motion setting:
   ///
@@ -282,6 +352,205 @@ class _FramePulse extends ChangeNotifier {
   void ping() => notifyListeners();
 }
 
+/// Stands in for the pointer as the far end of the lines drawn to it
+/// (`ParticleInteraction.connectPointer`), so that they are ordinary
+/// [ParticleLine]s. Never part of the particle list, never painted.
+class _PointerAnchor extends Particle {
+  _PointerAnchor()
+      : super(color: const Color(0xFFFFFFFF), velocity: Offset.zero);
+
+  @override
+  void drawParticle(Canvas canvas, Size size) {}
+}
+
+/// The particles of an emitter scene that are on the canvas: a window on
+/// the front of the list given to [Particles.particles], as long as the
+/// number of particles the emitter has released.
+///
+/// It reads straight from that list, so an entry replaced there is the one
+/// simulated and painted from the next frame on. Because the caller may
+/// also add to the list and remove from it, [sync] checks before the list
+/// is used that the boundary between released and waiting particles is
+/// still where it belongs, and moves it when entries in front of it came
+/// or went.
+///
+/// Writing through this list writes to the caller's list: replacing an
+/// entry replaces it there, removing one removes it there, and adding one
+/// inserts it at the boundary, on the canvas at once.
+class _ReleasedParticles extends ListBase<Particle> {
+  _ReleasedParticles(this._source, this._extras);
+
+  /// The list the caller gave to the engine.
+  final List<Particle> _source;
+
+  /// Particles that an [Emitter] subclass put on the canvas by hand while
+  /// leaving the releasing to the engine. They follow the released ones.
+  /// Normally empty.
+  final List<Particle> _extras;
+
+  /// How many entries of [_source] have been released.
+  int _count = 0;
+
+  // The boundary as it was when last looked at: the newest released
+  // particle, the first one waiting, and the length of the list.
+  Particle? _newest;
+  Particle? _next;
+  int _knownLength = 0;
+
+  /// Tags the particles this window has released, for the one case in
+  /// which the two particles above are not enough ([_locate]).
+  static final Expando<Object> _releasedBy = Expando<Object>();
+  final Object _tag = Object();
+
+  /// How many leading entries of the caller's list are on the canvas.
+  int get head {
+    final len = _source.length;
+    return _count < len ? _count : len;
+  }
+
+  @override
+  int get length => head + _extras.length;
+
+  @override
+  Particle operator [](int index) {
+    final live = head;
+    return index < live ? _source[index] : _extras[index - live];
+  }
+
+  @override
+  void operator []=(int index, Particle value) {
+    final live = head;
+    if (index < live) {
+      _source[index] = value;
+      if (index == live - 1) _newest = value;
+    } else {
+      _extras[index - live] = value;
+    }
+  }
+
+  @override
+  set length(int newLength) {
+    final live = head;
+    if (newLength > live + _extras.length) {
+      throw UnsupportedError(
+          'The particles on the canvas cannot be extended by setting the '
+          'length of the list; add particles to it instead.');
+    }
+    if (newLength >= live) {
+      _extras.length = newLength - live;
+      return;
+    }
+    _extras.clear();
+    _source.removeRange(newLength, live);
+    _count = newLength;
+    _remember();
+  }
+
+  /// Puts [element] on the canvas now, ahead of the particles still
+  /// waiting for the emitter.
+  @override
+  void add(Particle element) {
+    if (_extras.isNotEmpty) {
+      _extras.add(element);
+      return;
+    }
+    final live = head;
+    _source.insert(live, element);
+    _releasedBy[element] = _tag;
+    _count = live + 1;
+    _remember();
+  }
+
+  /// Whether a particle is waiting for the emitter.
+  bool get hasWaiting => _count < _source.length;
+
+  /// Moves the next waiting particle onto the canvas and returns it.
+  Particle release() {
+    final particle = _source[_count++];
+    _releasedBy[particle] = _tag;
+    _remember();
+    return particle;
+  }
+
+  void _remember() {
+    final source = _source;
+    final len = source.length;
+    final count = _count;
+    _newest = count > 0 && count <= len ? source[count - 1] : null;
+    _next = count < len ? source[count] : null;
+    _knownLength = len;
+  }
+
+  /// Puts the boundary back where it belongs if the caller's list was
+  /// edited since the last look. Costs two comparisons when it was not.
+  void sync() {
+    final source = _source;
+    final len = source.length;
+    final count = _count;
+    if (count > 0 && !(count <= len && identical(source[count - 1], _newest))) {
+      _count = _locate(count, len);
+    }
+    _remember();
+  }
+
+  /// Where the boundary is now that the newest released particle is no
+  /// longer in its slot.
+  int _locate(int count, int len) {
+    final source = _source;
+    final next = _next;
+    // Its slot was given another particle and nothing moved.
+    if (next != null && count < len && identical(source[count], next)) {
+      return count;
+    }
+    // Entries in front of it were removed or inserted: it moved, and the
+    // boundary with it.
+    final newest = _newest;
+    if (newest != null) {
+      final at = _indexOf(newest, count - 1);
+      if (at >= 0) return at + 1;
+    }
+    // It is gone. The first waiting particle marks the boundary if that
+    // one is still here.
+    if (next != null) {
+      final at = _indexOf(next, count);
+      if (at >= 0) return at;
+    }
+    var boundary = count < len ? count : len;
+    // Nothing was waiting, or the list is no shorter than it was: the
+    // particles now in the released slots were put there in place of the
+    // old ones.
+    if (next == null || len >= _knownLength) return boundary;
+    // Both sides of the boundary were removed at once (a range, say).
+    // What the emitter released carries its tag; whatever follows the
+    // last of those is still waiting.
+    while (
+        boundary > 0 && !identical(_releasedBy[source[boundary - 1]], _tag)) {
+      boundary--;
+    }
+    return boundary;
+  }
+
+  /// The index of [particle] in the caller's list, searching outward from
+  /// [near] (an edit usually moves things by a slot or two), or -1.
+  int _indexOf(Particle particle, int near) {
+    final source = _source;
+    final len = source.length;
+    var low = near < len ? near : len - 1;
+    var high = low + 1;
+    while (low >= 0 || high < len) {
+      if (low >= 0) {
+        if (identical(source[low], particle)) return low;
+        low--;
+      }
+      if (high < len) {
+        if (identical(source[high], particle)) return high;
+        high++;
+      }
+    }
+    return -1;
+  }
+}
+
 class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
   /// A single frame never advances the simulation by more than this, so a
   /// dropped frame — or coming back from a covered route or a background
@@ -292,22 +561,74 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
   /// grid for [Particles.connectDots].
   static const int _gridThreshold = 64;
 
-  /// Render list for the emitter path — filled cluster by cluster.
+  /// The list an [Emitter] subclass with its own `emit` fills, cluster by
+  /// cluster: the render list of such a scene.
   final List<Particle> _emitted = [];
 
   /// The list handed to [Particles.particles] at init. With an emitter the
-  /// particles are released from here into [_emitted].
+  /// particles are released from its front, in order.
   List<Particle> _source = const [];
+
+  /// The released part of [_source] when the engine itself releases the
+  /// emitter's particles; null without an emitter, and when an [Emitter]
+  /// subclass does the releasing in its own `emit`.
+  _ReleasedParticles? _released;
 
   /// Live render list, captured ONCE at initialization (old-engine contract):
   /// without an emitter it is the `widget.particles` instance from init time
   /// (by reference — in-place slot swaps, pool-cycling pattern, are picked up
-  /// next frame); with an emitter it is the internal [_emitted] list.
+  /// next frame); with an emitter it is [_released], a window on the released
+  /// front of that same list, or [_emitted] when an [Emitter] subclass
+  /// releases the particles itself.
   ///
   /// Rebuilding [Particles] with a fresh list/emitter instance is deliberately
   /// ignored so parents may construct them inline in build; pass a new [Key]
   /// to re-initialize with a different particle set.
   List<Particle> _particles = const [];
+
+  /// Where the engine's own loops read the particles on the canvas from:
+  /// the leading [_liveCount] entries of this list. Always a plain list.
+  ///
+  /// It is [_particles], except in an emitter scene, where reading through
+  /// the window on the released particles would cost a call per particle:
+  /// there it is the caller's list itself, [_source], read up to
+  /// [_ReleasedParticles.head] (or [_mixed]). It is kept in a field of its
+  /// own, set when the scene starts, rather than chosen frame by frame: a
+  /// loop over "one list or the other" is one the compiler cannot make
+  /// tight.
+  List<Particle> _storage = const [];
+
+  /// The window whose [_ReleasedParticles.head] bounds [_storage], or null
+  /// when the whole of [_storage] is on the canvas.
+  _ReleasedParticles? get _window =>
+      identical(_storage, _source) ? _released : null;
+
+  int get _liveCount {
+    final window = _window;
+    return window == null ? _storage.length : window.head;
+  }
+
+  /// [_storage] for the rare scene whose [Emitter] subclass both leaves the
+  /// releasing to the engine and puts particles of its own on the canvas:
+  /// the released particles followed by those, copied afresh every tick.
+  List<Particle>? _mixed;
+
+  /// Keeps [_storage] in step with what an [Emitter] subclass has put on
+  /// the canvas by hand. Nothing to do in any other scene.
+  void _refreshStorage() {
+    final released = _released;
+    if (released == null) return;
+    if (_emitted.isEmpty) {
+      if (!identical(_storage, _source)) _storage = _source;
+      return;
+    }
+    final mixed = _mixed ??= [];
+    mixed
+      ..clear()
+      ..addAll(_source.getRange(0, released.head))
+      ..addAll(_emitted);
+    _storage = mixed;
+  }
 
   /// Whether the scene was initialized with an emitter (decides which list
   /// is rendered). The emitter itself is read live from the widget.
@@ -349,13 +670,20 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
   /// Engine clock in (scaled) seconds since init.
   double _time = 0;
 
-  // Emission state for [_emitter].
-  int _emitCursor = 0;
+  /// Seconds until [_emitter] releases its next cluster.
   double _emitCountdown = 0;
 
-  /// Whether the engine releases the emitter's particles itself (false
-  /// when an [Emitter] subclass does it in its own `emit`).
-  bool _engineEmits = false;
+  /// The pointer as [ParticleInteraction] reports it.
+  late final ParticlePointer _pointer =
+      ParticlePointer(onChanged: _pointerChanged);
+
+  /// The far end of the lines to the pointer.
+  final _PointerAnchor _pointerAnchor = _PointerAnchor();
+
+  /// Particles the pointer has attracted or stirred, with the engine time
+  /// at which it last had hold of them. Once it lets go they are eased back
+  /// to their own velocity; see [_settleStirred].
+  final Map<Particle, double> _stirred = Map<Particle, double>.identity();
 
   /// Whether a burst emitter had work to do on the previous tick; used to
   /// report the busy → idle edge through [Particles.onBurstsComplete].
@@ -384,7 +712,12 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
     PaintingBinding.instance.systemFonts.addListener(_repaint);
   }
 
-  void _sawPaint() => _ticksSincePaint = 0;
+  void _sawPaint() {
+    _ticksSincePaint = 0;
+    // The painter is about to read the list: make sure an edit made since
+    // the last tick does not put a waiting particle on the canvas.
+    _released?.sync();
+  }
 
   /// Repaints without advancing the simulation: text particles redo their
   /// layout when a font arrives (on the web, emoji fonts load late), and a
@@ -424,7 +757,9 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
     _hasEmitter = emitter != null;
     _source = widget.particles;
     _emitted.clear();
-    _particles = emitter == null ? _source : _emitted;
+    _released = null;
+    _stirred.clear();
+    _particles = _storage = _source;
 
     for (int index = 0; index < _source.length; index++) {
       final p = _source[index];
@@ -448,19 +783,26 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
     }
 
     _placed = _source.length;
-    _emitCursor = 0;
     _emitCountdown = 0;
-    _engineEmits = false;
     if (emitter != null) {
       // An Emitter subclass with its own emit() releases the particles
-      // itself; otherwise the engine does it on its clock.
-      _engineEmits = emitter.beginEmission(_source, _emitted);
-      if (_engineEmits) _emit(0);
+      // itself, into a list of its own; otherwise the engine does it on
+      // its clock, and the canvas shows the released front of the list
+      // the caller passed in.
+      if (emitter.beginEmission(_source, _emitted)) {
+        _particles = _released = _ReleasedParticles(_source, _emitted);
+        _emit(0);
+      } else {
+        _particles = _storage = _emitted;
+      }
     }
 
     for (final burst in widget.burstEmitters) {
       _attach(burst);
     }
+    // The first frame is painted before the first tick, and a scene that
+    // starts out paused has no tick at all: connect the dots now.
+    _updateLines();
   }
 
   void _attach(BurstEmitter burst, {BurstEmitter? replacing}) {
@@ -484,19 +826,19 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
   /// clock, so emission pauses and resumes with the animation.
   void _emit(double deltaTime) {
     final emitter = _emitter;
-    if (!_engineEmits || emitter == null || _emitCursor >= _source.length) {
-      return;
-    }
+    final released = _released;
+    if (released == null || emitter == null) return;
+    // The caller may have edited the list since the last frame.
+    released.sync();
+    if (!released.hasWaiting) return;
     _emitCountdown -= deltaTime;
     final delay = emitter.delay.inMicroseconds / Duration.microsecondsPerSecond;
     final clusterSize = emitter.clusterSize < 1 ? 1 : emitter.clusterSize;
-    while (_emitCountdown <= 0 && _emitCursor < _source.length) {
+    while (_emitCountdown <= 0 && released.hasWaiting) {
       for (int cluster = 0;
-          cluster < clusterSize && _emitCursor < _source.length;
+          cluster < clusterSize && released.hasWaiting;
           cluster++) {
-        final p = _source[_emitCursor++];
-        p.updatePosition = emitter.spawnPosition(_size, _rng);
-        _emitted.add(p);
+        released.release().updatePosition = emitter.spawnPosition(_size, _rng);
       }
       // No delay: release everything at once.
       if (delay > 0) _emitCountdown += delay;
@@ -523,16 +865,12 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
     if (recordTrails) _trailClock %= _trailInterval;
 
     final width = _size.width, height = _size.height;
-    final boundType = widget.boundType;
-    final physics = widget.particlePhysics;
-    final emitter = _emitter;
-    final recycles = emitter != null && emitter.recycles;
-    final onExpired = widget.onParticleExpired;
 
     _emit(deltaTime);
+    _refreshStorage();
 
     final particles = _particles;
-    if (emitter == null) {
+    if (_emitter == null) {
       // Particles added to the list after the scene started have not been
       // given a place yet.
       if (particles.length > _placed) {
@@ -548,15 +886,74 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
       }
       _placed = particles.length;
     }
-    for (int index = 0; index < particles.length; index++) {
-      final p = particles[index];
+    // The pointer's pull comes first, so that this frame's physics (a
+    // speed cap, say) and edges get the last word.
+    _applyPointer(deltaTime);
+    _advance(deltaTime, recordTrails);
+    final onTick = widget.onTick;
+    if (onTick != null) {
+      // Callbacks above may have edited the list; so may this one.
+      _released?.sync();
+      onTick(particles, deltaTime);
+    }
+    _released?.sync();
+    _updateLines();
+
+    var burstsBusy = false;
+    for (final burst in widget.burstEmitters) {
+      // A burst waiting to fire counts as work, even if its particles are
+      // all gone again by the end of this tick.
+      if (!burstsBusy && !burst.isIdle) burstsBusy = true;
+      burst.updateParticles(deltaTime, width, height, _size);
+      if (!burstsBusy && !burst.isIdle) burstsBusy = true;
+    }
+
+    // Single repaint signal per tick — drives the CustomPaint via its
+    // repaint listenable instead of rebuilding the widget tree.
+    _pulse.ping();
+
+    if (burstsBusy) {
+      _burstsBusy = true;
+    } else if (_burstsBusy) {
+      _burstsBusy = false;
+      widget.onBurstsComplete?.call();
+    }
+  }
+
+  /// Ages, moves and turns every particle on the canvas by [deltaTime].
+  ///
+  /// The loop is a method of its own to keep it tight: what the rest of the
+  /// tick does, and when it first does it, has no bearing on how this is
+  /// compiled.
+  void _advance(double deltaTime, bool recordTrails) {
+    final width = _size.width, height = _size.height;
+    final boundType = widget.boundType;
+    final physics = widget.particlePhysics;
+    final emitter = _emitter;
+    final recycles = emitter != null && emitter.recycles;
+    final onExpired = widget.onParticleExpired;
+    // Whether the edges take speed, and hold what comes to rest on them.
+    final bool lossy = boundType == BoundType.Bounce && widget.restitution < 1;
+    // An emitter scene is read from the caller's own list, up to the last
+    // released entry, rather than through the window on it.
+    final list = _storage;
+    final window = _window;
+    for (int index = 0; index < list.length; index++) {
+      // Past the last released entry, the rest are waiting. (Looked up
+      // every time round: a callback may have edited the list.)
+      if (window != null && index >= window.head) break;
+      final p = list[index];
 
       // Age + lifetime features
       p.updateAge = p.age + deltaTime;
       final lifetime = p.lifetime;
       if (lifetime != null) {
         if (p.isExpired) {
-          onExpired?.call(p);
+          if (onExpired != null) {
+            onExpired(p);
+            // The callback may have edited the list.
+            window?.sync();
+          }
           if (recycles) {
             emitter.respawn(p, _size, _rng);
           } else {
@@ -586,12 +983,18 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
       if (boundType == BoundType.WrapAround) {
         p.updatePosition = getWrapPosition(dx, dy, width, height);
       } else if (boundType == BoundType.Bounce) {
-        p.updatePosition = checkForBounce(dx, dy, width, height, p);
+        p.updatePosition = lossy
+            ? _bounceWithLoss(dx, dy, width, height, p, widget.restitution)
+            : checkForBounce(dx, dy, width, height, p);
       } else if (outOfBound(dx, dy, width, height)) {
-        if (recycles) {
+        if (!recycles) {
+          p.updatePosition = Offset(dx, dy);
+        } else if (_isLeaving(dx, dy, velocity, width, height)) {
           emitter.respawn(p, _size, _rng);
           p.clearTrail();
         } else {
+          // Outside, but on its way in: it has not left. An emitter may
+          // sit beyond the edge and send its particles onto the canvas.
           p.updatePosition = Offset(dx, dy);
         }
       } else {
@@ -599,14 +1002,18 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
       }
 
       if (physics != null) {
+        final rebound = p.currentVelocity;
         p.updateVelocity = physics.integrate(
-          p.currentVelocity,
+          rebound,
           p.position,
           deltaTime,
           time: _time,
           cruiseVelocity: p.velocity,
           target: p.target,
         );
+        if (lossy) {
+          _restOnEdge(p, rebound, width, height, widget.restitution);
+        }
       }
 
       // Update particle rotation
@@ -614,34 +1021,11 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
         final v = p.currentVelocity;
         if (v.dx != 0 || v.dy != 0) p.rotation = atan2(v.dy, v.dx) + pi / 2;
       } else if (p.rotationSpeed != 0) {
-        p.updateRotation = p.rotation + deltaTime * p.rotationSpeed;
+        // (What has come to rest against an edge no longer turns.)
+        if (!lossy || !_liesStill(p, width, height)) {
+          p.updateRotation = p.rotation + deltaTime * p.rotationSpeed;
+        }
       }
-    }
-    widget.onTick?.call(particles, deltaTime);
-    if (widget.connectDots) {
-      connectLines();
-    } else {
-      _activeLineCount = 0;
-    }
-
-    var burstsBusy = false;
-    for (final burst in widget.burstEmitters) {
-      // A burst waiting to fire counts as work, even if its particles are
-      // all gone again by the end of this tick.
-      if (!burstsBusy && !burst.isIdle) burstsBusy = true;
-      burst.updateParticles(deltaTime, width, height, _size);
-      if (!burstsBusy && !burst.isIdle) burstsBusy = true;
-    }
-
-    // Single repaint signal per tick — drives the CustomPaint via its
-    // repaint listenable instead of rebuilding the widget tree.
-    _pulse.ping();
-
-    if (burstsBusy) {
-      _burstsBusy = true;
-    } else if (_burstsBusy) {
-      _burstsBusy = false;
-      widget.onBurstsComplete?.call();
     }
   }
 
@@ -693,6 +1077,9 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
         }
       }
     }
+    // A paused scene has no tick to pick up a change of `connectDots`, of
+    // the connection style or of the interaction.
+    if (wasInitialized && widget.paused) _updateLines();
     // NOTE: a changed `particles` list or `particleEmitter` instance is
     // deliberately NOT re-initialized here — parents commonly construct both
     // inline in build, and re-initializing would reset the whole scene on
@@ -707,6 +1094,376 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
     if (_initialized) widget.burstEmitters.forEach(_detach);
     _pulse.dispose();
     super.dispose();
+  }
+
+  /// Whether a particle at ([x], [y]), outside the canvas, is going away
+  /// from it: beyond an edge and not moving back toward that edge. (The
+  /// margin is the one [outOfBound] allows.)
+  static bool _isLeaving(
+    double x,
+    double y,
+    Offset velocity,
+    double maxX,
+    double maxY,
+  ) {
+    const margin = 5.0;
+    return (x > maxX + margin && velocity.dx >= 0) ||
+        (x < -margin && velocity.dx <= 0) ||
+        (y > maxY + margin && velocity.dy >= 0) ||
+        (y < -margin && velocity.dy <= 0);
+  }
+
+  // --- Edges that take speed ----------------------------------------------
+
+  /// How rough the edges are for a given restitution: the friction
+  /// coefficient between an edge and a particle. A perfectly bouncy edge is
+  /// perfectly smooth; the deader the bounce, the more the edge grips.
+  static double _edgeGrip(double restitution) => (1 - restitution) * 0.25;
+
+  /// [speed] after an edge has rubbed [loss] off it.
+  static double _rubbed(double speed, double loss) =>
+      speed > loss ? speed - loss : (speed < -loss ? speed + loss : 0);
+
+  /// [checkForBounce] for edges that return only [keep] of the speed a
+  /// particle hits them with.
+  ///
+  /// Friction takes speed along the edge in proportion to how hard the
+  /// particle hit it, which is what makes the loss the same however many
+  /// frames a landing is spread over.
+  static Offset _bounceWithLoss(
+    double x,
+    double y,
+    double maxX,
+    double maxY,
+    Particle p,
+    double keep,
+  ) {
+    final grip = _edgeGrip(keep);
+    final velocity = p.currentVelocity;
+    double vx = velocity.dx, vy = velocity.dy;
+    // Only a particle on its way into an edge bounces off it; one that is
+    // outside but already heading back is just brought in.
+    if (x > maxX) {
+      x = maxX;
+      if (vx > 0) {
+        vy = _rubbed(vy, grip * vx * (1 + keep));
+        vx = -vx * keep;
+      }
+    } else if (x < 0) {
+      x = 0;
+      if (vx < 0) {
+        vy = _rubbed(vy, grip * -vx * (1 + keep));
+        vx = -vx * keep;
+      }
+    }
+    if (y > maxY) {
+      y = maxY;
+      if (vy > 0) {
+        vx = _rubbed(vx, grip * vy * (1 + keep));
+        vy = -vy * keep;
+      }
+    } else if (y < 0) {
+      y = 0;
+      if (vy < 0) {
+        vx = _rubbed(vx, grip * -vy * (1 + keep));
+        vy = -vy * keep;
+      }
+    }
+    p.currentVelocity = Offset(vx, vy);
+    return Offset(x, y);
+  }
+
+  /// Lets a particle lie against an edge instead of bouncing on it forever.
+  ///
+  /// [p] has just been given this frame's forces. If it sits on an edge and
+  /// they push it into that edge harder than its [rebound] carries it away,
+  /// the bounce would not last a frame: the edge takes the push, and rubs
+  /// against whatever speed the particle has along it.
+  static void _restOnEdge(
+    Particle p,
+    Offset rebound,
+    double maxX,
+    double maxY,
+    double keep,
+  ) {
+    final position = p.position;
+    final x = position.dx, y = position.dy;
+    if (x > 0 && x < maxX && y > 0 && y < maxY) return;
+    final grip = _edgeGrip(keep);
+    final velocity = p.currentVelocity;
+    double vx = velocity.dx, vy = velocity.dy;
+    var held = false;
+    if (y >= maxY) {
+      if (vy > 0 && rebound.dy <= 0) {
+        vx = _rubbed(vx, grip * vy);
+        vy = 0;
+        held = true;
+      }
+    } else if (y <= 0) {
+      if (vy < 0 && rebound.dy >= 0) {
+        vx = _rubbed(vx, grip * -vy);
+        vy = 0;
+        held = true;
+      }
+    }
+    if (x >= maxX) {
+      if (vx > 0 && rebound.dx <= 0) {
+        vy = _rubbed(vy, grip * vx);
+        vx = 0;
+        held = true;
+      }
+    } else if (x <= 0) {
+      if (vx < 0 && rebound.dx >= 0) {
+        vy = _rubbed(vy, grip * -vx);
+        vx = 0;
+        held = true;
+      }
+    }
+    if (held) p.currentVelocity = Offset(vx, vy);
+  }
+
+  /// Whether [p] has stopped against an edge.
+  static bool _liesStill(Particle p, double maxX, double maxY) {
+    final velocity = p.currentVelocity;
+    if (velocity.dx != 0 || velocity.dy != 0) return false;
+    final position = p.position;
+    return position.dx <= 0 ||
+        position.dx >= maxX ||
+        position.dy <= 0 ||
+        position.dy >= maxY;
+  }
+
+  // --- The pointer ---------------------------------------------------------
+
+  /// How quickly (per second) the pointer brings a particle in its grasp to
+  /// the speed it wants it to have.
+  static const double _pointerGrip = 4;
+
+  /// The middle of an attracting pointer's reach, as a fraction of it, in
+  /// which particles are left to mill about: the pull starts outside it.
+  static const double _attractCore = 0.4;
+
+  /// The middle of a stirring pointer's reach, as a fraction of it, that
+  /// turns as one piece; outside it everything moves at the same speed.
+  static const double _swirlCore = 0.3;
+
+  /// How quickly (per second) a particle the pointer has let go of returns
+  /// to its own velocity, and for how long the engine keeps at it.
+  static const double _settleRate = 2.5;
+  static const double _settleTime = 3;
+
+  void _pointerChanged() {
+    if (!mounted || !_initialized) return;
+    // A running scene picks the pointer up on its next tick. A paused one
+    // has no tick: redo the lines to the pointer here.
+    if (widget.paused) {
+      _updateLines();
+      _pulse.ping();
+    }
+  }
+
+  /// Called by the interaction layer after it has moved particles by hand.
+  void _particlesMoved() {
+    // A paused scene has no tick to redo the lines between the particles
+    // that were just moved.
+    if (widget.paused && _initialized) _updateLines();
+    _pulse.ping();
+  }
+
+  /// Applies the force of [PointerMode.attract] or [PointerMode.swirl] to
+  /// the particles within the pointer's reach, as a change of velocity over
+  /// [deltaTime], and eases the ones it has let go of back to their own.
+  void _applyPointer(double deltaTime) {
+    final interaction = widget.interaction;
+    final at = interaction == null ? null : _pointer.position;
+    if (at != null && interaction!.mode != PointerMode.repel && deltaTime > 0) {
+      final radius =
+          _pointer.pressed ? interaction.awayRadius : interaction.hoverRadius;
+      final strength = interaction.strength;
+      if (radius > 0 && radius.isFinite && strength != 0 && strength.isFinite) {
+        _pullOrStir(
+          at,
+          radius,
+          strength,
+          deltaTime,
+          attract: interaction.mode == PointerMode.attract,
+        );
+      }
+    }
+    if (_stirred.isNotEmpty) _settleStirred(deltaTime);
+  }
+
+  void _pullOrStir(
+    Offset at,
+    double radius,
+    double strength,
+    double deltaTime, {
+    required bool attract,
+  }) {
+    final double px = at.dx, py = at.dy;
+    final double radiusSquared = radius * radius;
+    final double pull = strength.abs();
+    final double orbitSpeed = strength / _pointerGrip;
+    // Nothing else would ever slow down a particle the pointer has sped
+    // up, unless the scene has forces (or edges) of its own that do.
+    final bool remember = widget.particlePhysics == null &&
+        !(widget.boundType == BoundType.Bounce && widget.restitution < 1);
+    final double now = _time;
+    final particles = _storage;
+    final int count = _liveCount;
+    for (int i = 0; i < count; i++) {
+      final p = particles[i];
+      final position = p.position;
+      final double rx = position.dx - px, ry = position.dy - py;
+      final double distanceSquared = rx * rx + ry * ry;
+      // Written this way round so that a NaN position is skipped too.
+      if (!(distanceSquared < radiusSquared)) continue;
+      final double distance = sqrt(distanceSquared);
+      // 0 at the pointer, 1 at the edge of its reach.
+      final double s = distance / radius;
+      final velocity = p.currentVelocity;
+      double vx = velocity.dx, vy = velocity.dy;
+
+      if (attract) {
+        // The pull: nothing in the middle, strongest half-way out, fading
+        // to nothing at the edge so that a particle drifting in or out
+        // feels no jolt.
+        if (s > _attractCore) {
+          final q = (s - _attractCore) / (1 - _attractCore);
+          final a = pull * 4 * q * (1 - q) * deltaTime / distance;
+          vx -= rx * a;
+          vy -= ry * a;
+        }
+        // The hold: the pointer changes where a particle is heading, not
+        // how fast it likes to go. Without it particles would fall in,
+        // shoot out the far side and never gather.
+        final hold = 1 - exp(-_pointerGrip * (1 - s * s) * deltaTime);
+        final own = p.velocity;
+        final speed = sqrt(vx * vx + vy * vy);
+        if (speed > 1e-6) {
+          final scale = 1 + (own.distance / speed - 1) * hold;
+          vx *= scale;
+          vy *= scale;
+        } else {
+          vx = own.dx * hold;
+          vy = own.dy * hold;
+        }
+      } else if (distance > 1e-6) {
+        // In the frame of the pointer: outward, and along the circle
+        // (clockwise on screen, where y points down).
+        final nx = rx / distance, ny = ry / distance;
+        final tx = -ny, ty = nx;
+        double outward = vx * nx + vy * ny;
+        double around = vx * tx + vy * ty;
+        // The middle turns as one piece, the rest at one speed.
+        final orbit = s < _swirlCore ? orbitSpeed * s / _swirlCore : orbitSpeed;
+        // Going round means turning: over this frame the particle's
+        // heading swings by the angle it travels around the pointer. Half
+        // of the turn is made before steering and half after, which keeps
+        // a particle on its circle at any frame rate instead of letting it
+        // creep in or out.
+        final limit = orbit.abs();
+        final turning =
+            around > limit ? limit : (around < -limit ? -limit : around);
+        final half = turning * deltaTime / (2 * distance);
+        final cosHalf = cos(half), sinHalf = sin(half);
+        var swung = outward * cosHalf - around * sinHalf;
+        around = around * cosHalf + outward * sinHalf;
+        outward = swung;
+        // Steer toward the circle; the grip fades to nothing at the edge
+        // of the reach.
+        final grip = (1 - s) * (1 - s);
+        final blend = 1 - exp(-_pointerGrip * grip * deltaTime);
+        around += (orbit - around) * blend;
+        outward -= outward * blend;
+        swung = outward * cosHalf - around * sinHalf;
+        around = around * cosHalf + outward * sinHalf;
+        outward = swung;
+        vx = outward * nx + around * tx;
+        vy = outward * ny + around * ty;
+      }
+      p.currentVelocity = Offset(vx, vy);
+      if (remember) _stirred[p] = now;
+    }
+  }
+
+  /// Eases particles the pointer has let go of back to the velocity they
+  /// were created with.
+  ///
+  /// Only scenes without physics get here: with physics the scene's own
+  /// forces decide what a released particle does.
+  void _settleStirred(double deltaTime) {
+    if (widget.particlePhysics != null) {
+      // Physics was switched on while particles were settling.
+      _stirred.clear();
+      return;
+    }
+    final double now = _time;
+    final double blend = 1 - exp(-_settleRate * deltaTime);
+    // In a bouncing scene a particle's own velocity is its initial one
+    // reflected by however many edges it has met: head for the reflection
+    // that points the way it is going.
+    final bool reflects = widget.boundType == BoundType.Bounce;
+    _stirred.removeWhere((p, heldAt) {
+      // The pointer still has it.
+      if (heldAt == now) return false;
+      // Something else is driving it (or it left the scene): let go.
+      if (now - heldAt > _settleTime) return true;
+      final own = p.velocity;
+      final v = p.currentVelocity;
+      double homeX = own.dx, homeY = own.dy;
+      if (reflects) {
+        if (v.dx * homeX < 0) homeX = -homeX;
+        if (v.dy * homeY < 0) homeY = -homeY;
+      }
+      final dx = homeX - v.dx, dy = homeY - v.dy;
+      if (dx * dx + dy * dy < 0.25) {
+        p.currentVelocity = Offset(homeX, homeY);
+        return true;
+      }
+      p.currentVelocity = Offset(v.dx + dx * blend, v.dy + dy * blend);
+      return false;
+    });
+  }
+
+  // --- Lines ---------------------------------------------------------------
+
+  /// Fills the line pool for the painter: the lines between particles
+  /// ([Particles.connectDots]) and the lines from the pointer to the
+  /// particles around it (`ParticleInteraction.connectPointer`).
+  void _updateLines() {
+    if (widget.connectDots) {
+      connectLines();
+    } else {
+      _activeLineCount = 0;
+    }
+    final interaction = widget.interaction;
+    if (interaction == null || !interaction.connectPointer) return;
+    final at = _pointer.position;
+    if (at != null) _connectPointer(at);
+  }
+
+  /// Adds a line from every particle within the connect distance of the
+  /// pointer to the pointer. They are ordinary lines, between an ordinary
+  /// particle and [_pointerAnchor], so the painter styles, fades and
+  /// batches them with the rest.
+  void _connectPointer(Offset at) {
+    final double reach = widget.connectionStyle.maxDistance;
+    if (!(reach > 0) || !reach.isFinite) return;
+    final double reachSquared = reach * reach;
+    final anchor = _pointerAnchor..position = at;
+    final particles = _storage;
+    final int count = _liveCount;
+    final double px = at.dx, py = at.dy;
+    for (int i = 0; i < count; i++) {
+      final p = particles[i];
+      final double dx = p.position.dx - px, dy = p.position.dy - py;
+      final double distanceSquared = dx * dx + dy * dy;
+      // The particle is the origin: it lends the line its color.
+      if (distanceSquared < reachSquared) {
+        _addLine(p, anchor, sqrt(distanceSquared));
+      }
+    }
   }
 
   void _addLine(Particle a, Particle b, double distance) {
@@ -725,15 +1482,15 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
   /// stores them in the line pool for the painter.
   void connectLines() {
     _activeLineCount = 0;
-    final particles = _particles;
-    final int count = particles.length;
+    final particles = _storage;
+    final int count = _liveCount;
     final double threshold = widget.connectionStyle.maxDistance;
     // `!(x > 0)` also rejects NaN.
     if (count < 2 || !(threshold > 0) || !threshold.isFinite) return;
     final double thresholdSquared = threshold * threshold;
 
     if (count >= _gridThreshold &&
-        _connectLinesWithGrid(particles, threshold, thresholdSquared)) {
+        _connectLinesWithGrid(particles, count, threshold, thresholdSquared)) {
       return;
     }
 
@@ -759,10 +1516,10 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
   /// back to brute force.
   bool _connectLinesWithGrid(
     List<Particle> particles,
+    int count,
     double threshold,
     double thresholdSquared,
   ) {
-    final int count = particles.length;
     double minX = double.infinity, minY = double.infinity;
     double maxX = double.negativeInfinity, maxY = double.negativeInfinity;
     for (int i = 0; i < count; i++) {
@@ -970,7 +1727,8 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
                 canvas,
                 ParticleScope(
                   particles: _particles,
-                  onParticlesMoved: _pulse.ping,
+                  onParticlesMoved: _particlesMoved,
+                  pointer: _pointer,
                   child: interaction,
                 ),
               ],

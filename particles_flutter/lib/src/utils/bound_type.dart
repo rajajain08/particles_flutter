@@ -24,7 +24,8 @@ enum BoundType {
   // ignore: constant_identifier_names
   WrapAround,
 
-  /// Particles bounce off the edges.
+  /// Particles bounce off the edges. `Particles.restitution` sets how much
+  /// of their speed they keep.
   // ignore: constant_identifier_names
   Bounce;
 
@@ -34,7 +35,8 @@ enum BoundType {
   /// Alias of [WrapAround]: particles re-enter from the opposite edge.
   static const BoundType wrapAround = WrapAround;
 
-  /// Alias of [Bounce]: particles bounce off the edges.
+  /// Alias of [Bounce]: particles bounce off the edges, keeping as much of
+  /// their speed as `Particles.restitution` says.
   static const BoundType bounce = Bounce;
 }
 

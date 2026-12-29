@@ -3,7 +3,8 @@ import 'package:particles_flutter/src/component/particle/particle.dart';
 
 /// Styling for the lines drawn between close particles when
 /// `Particles.connectDots` is enabled — the classic "particle network" /
-/// constellation look.
+/// constellation look — and for the lines from the pointer to the particles
+/// around it (`ParticleInteraction.connectPointer`).
 ///
 /// ```dart
 /// Particles(
@@ -25,12 +26,14 @@ class ConnectionStyle {
     this.distanceFade = true,
   });
 
-  /// Particles closer than this (in px) get connected.
+  /// Particles closer than this (in px) get connected. It is also how far
+  /// the lines of `ParticleInteraction.connectPointer` reach from the
+  /// pointer.
   final double maxDistance;
 
   /// Line color. `null` uses the color of one of the two particles, and the
   /// line then fades with them: it is never more opaque than the fainter of
-  /// its two ends.
+  /// its two ends. A line to the pointer takes the color of its particle.
   final Color? color;
 
   /// Line stroke width.
@@ -40,9 +43,10 @@ class ConnectionStyle {
   final bool distanceFade;
 }
 
-/// One connecting line between two particles. Created, pooled and painted by
-/// the engine; you normally never need this class — style the lines with
-/// [ConnectionStyle] instead.
+/// One connecting line between two particles (or between a particle and
+/// the pointer, for which an invisible particle stands in as the
+/// [destination]). Created, pooled and painted by the engine; you normally
+/// never need this class — style the lines with [ConnectionStyle] instead.
 class ParticleLine extends CustomPainter {
   /// Creates a line from [origin] to [destination] that is [length] px long.
   ParticleLine(this.origin, this.destination, this.length,

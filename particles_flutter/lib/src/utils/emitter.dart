@@ -31,6 +31,18 @@ import 'package:particles_flutter/src/utils/particle_physics.dart';
 /// )
 /// ```
 ///
+/// The emitter works through the list given to `Particles.particles` from
+/// the front, and the canvas shows the part of that list it has released so
+/// far. The list stays yours to edit while the scene runs: an entry you
+/// replace is shown from the next frame on (where *it* is — position it
+/// yourself), an entry you add is released when its turn comes, and an
+/// entry you remove is gone.
+///
+/// ```dart
+/// particles.add(drop);            // comes out of the emitter in its turn
+/// particles.remove(particles[0]); // gone; nobody is released early
+/// ```
+///
 /// For a one-shot explosion of particles use a [BurstEmitter] instead.
 class Emitter {
   /// Emits from within [startPositionRadius] of the fixed point
@@ -88,7 +100,10 @@ class Emitter {
   /// their lifetime, creating an endless stream.
   ///
   /// Recycling on exit requires the engine's `boundType` to be
-  /// [BoundType.none].
+  /// [BoundType.none]. A particle has left once it is more than a few
+  /// pixels beyond an edge and not on its way back, so the emitter itself
+  /// may sit outside the canvas and send its particles in — rain released
+  /// above the top edge, say.
   final bool recycles;
 
   static final Random _fallbackRandom = Random();
@@ -115,9 +130,11 @@ class Emitter {
   ///
   /// Under a [Particles] engine this base implementation hands the work
   /// back to the engine, which releases the particles on its own clock (so
-  /// emission pauses and resumes with the animation) and places them with
-  /// [spawnPosition]. A subclass that overrides `emit` without calling
-  /// `super` keeps full control, exactly as before.
+  /// emission pauses and resumes with the animation), places them with
+  /// [spawnPosition] and shows the released front of [particles] itself,
+  /// so that list can be edited while the scene runs. A subclass that
+  /// overrides `emit` without calling `super` keeps full control, exactly
+  /// as before: whatever it adds to [render] is what the canvas shows.
   ///
   /// Called directly, it runs the release loop itself on wall-clock timers.
   /// It does not know the canvas size then, so an [Emitter.area] emitter
