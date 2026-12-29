@@ -75,7 +75,6 @@ build/
 # --- Published package only (this file replaces .gitignore for `pub publish`) ---
 # Large or development-only files that users of the package do not need.
 readme_src/
-example/assets/
 example/test/snapshots/
 example/build/
 doc/api/

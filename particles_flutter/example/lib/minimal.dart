@@ -3,7 +3,7 @@
 //
 // Run it with:  flutter run -t lib/minimal.dart
 //
-// (The full demo — `lib/main.dart` — is a field guide of a dozen scenes.)
+// (The full demo — `lib/main.dart` — is a playground for every effect.)
 import 'package:flutter/material.dart';
 import 'package:particles_flutter/particles_flutter.dart';
 

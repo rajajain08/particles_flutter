@@ -1,0 +1,379 @@
+import 'package:flutter/material.dart';
+import 'package:particles_flutter/particles_flutter.dart';
+
+import 'effect_catalog.dart';
+
+/// The state of one effect's controls. [buildEffect] turns it into the
+/// widget on the stage and [effectCode] into the Dart that makes it.
+class EffectSettings {
+  EffectSettings(EffectSpec spec)
+      : backdrop = spec.backdrop,
+        // Rising emoji read as reactions; falling is the constructor default.
+        rising = spec.id == EffectId.emoji;
+
+  /// `null` leaves the count to the effect.
+  int? count;
+  double speed = 1;
+  double scale = 1;
+  double wind = 0;
+
+  /// Index into the effect's palettes; `0` is the effect's own colors.
+  int palette = 0;
+
+  /// Index into [backdrops]. Not part of the effect: it only dresses the
+  /// stage.
+  int backdrop;
+
+  ConfettiStyle style = ConfettiStyle.cannons;
+
+  /// Index into [shapeSets].
+  int shapes = 0;
+
+  bool interactive = true;
+  double connectDistance = 130;
+
+  /// Index into [emojiSets] and [imageSets].
+  int emojiSet = 0;
+  int imageSet = 0;
+  bool rising;
+
+  List<Color>? colorsFor(EffectSpec spec) =>
+      palette == 0 ? null : spec.palettes[palette].colors;
+
+  /// Whether a tap on the stage fires the effect, and where.
+  TapMode tapModeFor(EffectSpec spec) {
+    if (!spec.firesOnDemand) return TapMode.none;
+    if (spec.id == EffectId.confetti && style != ConfettiStyle.burst) {
+      return TapMode.anywhere;
+    }
+    return TapMode.atPoint;
+  }
+}
+
+/// The effect described by [s], exactly as [effectCode] prints it.
+Widget buildEffect(
+  EffectSpec spec,
+  EffectSettings s, {
+  BurstEmitterController? controller,
+  bool paused = false,
+}) {
+  final colors = s.colorsFor(spec);
+  switch (spec.id) {
+    case EffectId.fireworks:
+      return ParticleEffect.fireworks(
+        controller: controller,
+        autoPlay: true,
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.confetti:
+      return ParticleEffect.confetti(
+        controller: controller,
+        style: s.style,
+        shapes: shapeSets[s.shapes].paths,
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.snow:
+      return ParticleEffect.snow(
+        wind: s.wind,
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.rain:
+      return ParticleEffect.rain(
+        wind: s.wind,
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.hearts:
+      return ParticleEffect.hearts(
+        controller: controller,
+        autoPlay: true,
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.sparkles:
+      return ParticleEffect.sparkles(
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.petals:
+      return ParticleEffect.petals(
+        wind: s.wind,
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.fire:
+      return ParticleEffect.fire(
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.embers:
+      return ParticleEffect.embers(
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.starfield:
+      return ParticleEffect.starfield(
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.shootingStars:
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          ParticleEffect.starfield(paused: paused),
+          ParticleEffect.shootingStars(
+            count: s.count,
+            colors: colors,
+            speed: s.speed,
+            scale: s.scale,
+            paused: paused,
+          ),
+        ],
+      );
+    case EffectId.fireflies:
+      return ParticleEffect.fireflies(
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.bubbles:
+      return ParticleEffect.bubbles(
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.network:
+      return ParticleEffect.network(
+        interactive: s.interactive,
+        connectDistance: s.connectDistance,
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.emoji:
+      return ParticleEffect.emoji(
+        emojis: emojiSets[s.emojiSet].emojis,
+        rising: s.rising,
+        controller: controller,
+        autoPlay: true,
+        count: s.count,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.images:
+      return ParticleEffect.images(
+        images: [
+          for (final asset in imageSets[s.imageSet].assets) AssetImage(asset),
+        ],
+        rising: s.rising,
+        count: s.count,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+  }
+}
+
+// --- Code ------------------------------------------------------------------
+
+/// The Dart for the effect on the stage. Arguments left at their defaults
+/// are left out, and lines are broken to fit [width] characters.
+String effectCode(EffectSpec spec, EffectSettings s, {int width = 46}) =>
+    _CodeWriter(width).effect(spec, s);
+
+/// An argument, rendered for a line that starts at the given indent.
+typedef _Arg = String Function(int indent);
+
+_Arg _arg(String text) => (_) => text;
+
+String _number(double value) => value == value.roundToDouble()
+    ? value.toStringAsFixed(0)
+    : value.toStringAsFixed(1);
+
+String _color(Color color) {
+  final hex = color.toARGB32().toRadixString(16).toUpperCase().padLeft(8, '0');
+  return 'Color(0x$hex)';
+}
+
+class _CodeWriter {
+  const _CodeWriter(this.width);
+
+  /// Lines longer than this are broken.
+  final int width;
+
+  /// `label: [a, b]`, one item per line when it does not fit.
+  _Arg list(String label, List<String> items, {required bool isConst}) {
+    final open = '$label: ${isConst ? 'const ' : ''}[';
+    return (indent) {
+      final flat = '$open${items.join(', ')}]';
+      // The comma that follows it counts too.
+      if (indent + flat.length < width) return flat;
+      final pad = ' ' * (indent + 2);
+      return '$open\n${[for (final item in items) '$pad$item,\n'].join()}'
+          '${' ' * indent}]';
+    };
+  }
+
+  /// `head(args)`, one argument per line when it does not fit after
+  /// [lead] characters on a line indented by [indent].
+  String call(String head, List<_Arg> args, {int indent = 0, int lead = 0}) {
+    final rendered = [for (final arg in args) arg(indent + 2)];
+    final flat = '$head(${rendered.join(', ')})';
+    if (!flat.contains('\n') && indent + lead + flat.length < width) {
+      return flat;
+    }
+    final pad = ' ' * (indent + 2);
+    return '$head(\n${[for (final arg in rendered) '$pad$arg,\n'].join()}'
+        '${' ' * indent})';
+  }
+
+  /// The options shared by the effect widget and `showConfetti`.
+  List<_Arg> common(EffectSpec spec, EffectSettings s,
+      {required bool inConst}) {
+    final colors = s.colorsFor(spec);
+    return [
+      if (s.count != null) _arg('count: ${s.count}'),
+      if (colors != null)
+        list('colors', colors.map(_color).toList(), isConst: !inConst),
+      if (s.speed != 1) _arg('speed: ${_number(s.speed)}'),
+      if (s.scale != 1) _arg('scale: ${_number(s.scale)}'),
+    ];
+  }
+
+  List<_Arg> confettiShapes(EffectSettings s) => [
+        if (s.shapes != 0)
+          list('shapes', shapeSets[s.shapes].code, isConst: false),
+      ];
+
+  String effect(EffectSpec spec, EffectSettings s) {
+    final controller = spec.controllerName;
+    final isConst = controller == null;
+    final head = 'ParticleEffect.${spec.constructor}';
+    final args = <_Arg>[
+      if (spec.hasWind && s.wind != 0) _arg('wind: ${_number(s.wind)}'),
+      if (spec.id == EffectId.network) ...[
+        if (!s.interactive) _arg('interactive: false'),
+        if (s.connectDistance != 130)
+          _arg('connectDistance: ${_number(s.connectDistance)}'),
+      ],
+      if (spec.id == EffectId.emoji)
+        list(
+          'emojis',
+          [for (final emoji in emojiSets[s.emojiSet].emojis) "'$emoji'"],
+          isConst: !isConst,
+        ),
+      if (spec.id == EffectId.images)
+        list(
+          'images',
+          [
+            for (final asset in imageSets[s.imageSet].assets)
+              "AssetImage('$asset')",
+          ],
+          isConst: !isConst,
+        ),
+      if ((spec.id == EffectId.emoji || spec.id == EffectId.images) && s.rising)
+        _arg('rising: true'),
+      if (controller != null) _arg('controller: $controller'),
+      // Confetti waits for its controller; the others keep playing too.
+      if (controller != null && spec.id != EffectId.confetti)
+        _arg('autoPlay: true'),
+      if (spec.id == EffectId.confetti) ...[
+        if (s.style != ConfettiStyle.cannons)
+          _arg('style: ConfettiStyle.${s.style.name}'),
+        ...confettiShapes(s),
+      ],
+      ...common(spec, s, inConst: isConst),
+    ];
+
+    if (spec.id == EffectId.shootingStars) {
+      return call('const Stack', [
+        _arg('fit: StackFit.expand'),
+        (indent) {
+          final pad = ' ' * (indent + 2);
+          return 'children: [\n'
+              '${pad}ParticleEffect.starfield(),\n'
+              '$pad${call(head, args, indent: indent + 2)},\n'
+              '${' ' * indent}]';
+        },
+      ]);
+    }
+    if (controller == null) return call('const $head', args);
+
+    final code = StringBuffer()
+      ..writeln('// Keep the controller in your State.')
+      ..writeln('final $controller = BurstEmitterController();')
+      ..writeln();
+    if (s.tapModeFor(spec) == TapMode.atPoint) {
+      code.write(call('GestureDetector', [
+        _arg('behavior: HitTestBehavior.opaque'),
+        (indent) => 'onTapDown: (details) => $controller.trigger(\n'
+            '${' ' * (indent + 2)}at: details.localPosition,\n'
+            '${' ' * indent})',
+        (indent) => 'child: ${call(head, args, indent: indent, lead: 7)}',
+      ]));
+    } else {
+      code
+        ..writeln(call(head, args))
+        ..writeln()
+        ..writeln('// When there is something to celebrate:')
+        ..write('$controller.trigger();');
+    }
+    if (spec.id == EffectId.confetti) {
+      code
+        ..writeln()
+        ..writeln()
+        ..writeln('// Or over the whole screen, from anywhere:')
+        ..write(call('showConfetti', [
+          _arg('context'),
+          if (s.style == ConfettiStyle.burst)
+            _arg('at: details.globalPosition')
+          else if (s.style == ConfettiStyle.rain)
+            _arg('style: ConfettiStyle.rain'),
+          ...confettiShapes(s),
+          ...common(spec, s, inConst: false),
+        ]))
+        ..write(';');
+    }
+    return code.toString();
+  }
+}

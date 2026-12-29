@@ -1,5 +1,5 @@
 name: example
-description: "Particles in the Wild: the live demo of particles_flutter."
+description: "The particles_flutter playground: the live demo of the package."
 publish_to: 'none'
 version: 1.0.0+1
 environment:
@@ -18,4 +18,11 @@ dev_dependencies:
   flutter_lints: ^3.0.0
 flutter:
   uses-material-design: true
+  # The pictures ParticleEffect.images draws in the playground.
+  assets:
+    - assets/leaf.png
+    - assets/leaf_gold.png
+    - assets/leaf_red.png
+    - assets/snowflake.png
+    - assets/coin.png
 

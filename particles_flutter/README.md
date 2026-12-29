@@ -124,7 +124,7 @@ Options shared by every effect:
 
 Effect-specific options: `wind` (snow, rain, petals) · `controller`, `autoPlay`, `onComplete` (confetti, fireworks, hearts, emoji) · `popCount` (hearts, emoji) · `style`, `origin`, `shapes` (confetti) · `interactive`, `lineColor`, `connectDistance` (network) · `emojis`, `textStyle` (emoji) · `images`, `imageSize` (images) · `rising` (emoji, images). `emoji` and `images` have no `colors`.
 
-Options can change while an effect runs. Give `snow` a new `count`, `colors` or `wind` — from a slider, a theme switch, the weather — and it adapts where it is: flakes keep their places, confetti in the air keeps flying, a fireworks show keeps its beat. Nothing restarts and nothing replays.
+Options can change while an effect runs. Give `snow` a new `count`, `colors` or `wind` — from a slider, a theme switch, the weather — and it adapts where it is: flakes keep their places, confetti in the air keeps flying, a fireworks show keeps its beat. Nothing replays; only the effects that stream from an edge (fire, embers, a stream of hearts) start their stream again.
 
 ### Confetti in one line
 

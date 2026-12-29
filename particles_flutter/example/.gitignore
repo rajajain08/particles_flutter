@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# The close-ups written by SNAPSHOT_ALL=1 (see test/scene_snapshots.dart).
+/test/snapshots/extra/
