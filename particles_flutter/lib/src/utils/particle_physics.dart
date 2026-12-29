@@ -93,8 +93,12 @@ class ParticlePhysics {
     this.turbulence = 0,
     this.turbulenceScale = 140,
     this.steering = 0,
+    this.spring = 0,
+    this.springDamping = 1,
   })  : assert(drag >= 0, 'drag cannot be negative'),
         assert(steering >= 0, 'steering cannot be negative'),
+        assert(spring >= 0, 'spring cannot be negative'),
+        assert(springDamping >= 0, 'springDamping cannot be negative'),
         assert(turbulenceScale > 0, 'turbulenceScale must be positive');
 
   /// Downward acceleration in px/s². Negative values make particles rise.
@@ -140,6 +144,36 @@ class ParticlePhysics {
   /// `velocity` (the burst pattern launches them), so for bursts steering
   /// simply slows them down, like [drag].
   final double steering;
+
+  /// How hard a particle is pulled toward its `Particle.target`: the
+  /// stiffness of a spring between the two, in 1/s². `0` (the default)
+  /// switches it off; particles without a target are never affected.
+  ///
+  /// This is what makes particles assemble into a shape and come back to it
+  /// after being pushed away: text, logos, grids, morphing between layouts.
+  /// Around `30` drifts into place in about a second, `120` snaps.
+  ///
+  /// ```dart
+  /// Particles(
+  ///   particlePhysics: const ParticlePhysics(gravityScale: 0, spring: 60),
+  ///   particles: [
+  ///     for (final point in points)
+  ///       CircularParticle(
+  ///         radius: 1.5,
+  ///         color: Colors.white,
+  ///         velocity: Offset.zero,
+  ///         target: point,
+  ///       ),
+  ///   ],
+  /// )
+  /// ```
+  final double spring;
+
+  /// How quickly a [spring] stops swinging. `1` (the default) is critical
+  /// damping: the particle arrives at its target without overshooting.
+  /// Lower values wobble around it first, `0` never settles, higher values
+  /// creep in.
+  final double springDamping;
 
   /// Returns [velocity] after [deltaTime] seconds of gravity.
   Offset applyGravity(Offset velocity, double deltaTime) {
@@ -190,13 +224,15 @@ class ParticlePhysics {
   ///
   /// [time] is the engine clock in seconds; it animates the [turbulence]
   /// field. [cruiseVelocity] is the velocity [steering] pulls back toward —
-  /// the engine passes the particle's initial `velocity`.
+  /// the engine passes the particle's initial `velocity`. [target] is the
+  /// point [spring] pulls toward — the engine passes `Particle.target`.
   Offset integrate(
     Offset velocity,
     Offset position,
     double deltaTime, {
     double time = 0,
     Offset cruiseVelocity = Offset.zero,
+    Offset? target,
   }) {
     // A subclass may have overridden the individual force methods; route
     // gravity, attractors and the speed cap through them in that case.
@@ -254,6 +290,16 @@ class ParticlePhysics {
       final damping = 1 / (1 + drag * deltaTime);
       vx *= damping;
       vy *= damping;
+    }
+
+    if (spring > 0 && target != null) {
+      // A damped spring, stepped implicitly so that even a stiff one on a
+      // long frame settles instead of exploding.
+      final damping = 2 * sqrt(spring) * springDamping;
+      final denominator =
+          1 + damping * deltaTime + spring * deltaTime * deltaTime;
+      vx = (vx + spring * (target.dx - position.dx) * deltaTime) / denominator;
+      vy = (vy + spring * (target.dy - position.dy) * deltaTime) / denominator;
     }
 
     if (steering > 0) {

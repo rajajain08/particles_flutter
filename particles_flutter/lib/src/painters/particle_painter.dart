@@ -23,6 +23,7 @@ class ParticlePainter extends CustomPainter {
     this.batched = true,
     this.devicePixelRatio = 1,
     this.blendMode = BlendMode.srcOver,
+    this.onPaint,
     super.repaint,
   }) : activeLineCount = activeLineCount ?? (() => -1);
 
@@ -51,6 +52,10 @@ class ParticlePainter extends CustomPainter {
   /// How everything this painter draws is blended onto the canvas.
   final BlendMode blendMode;
 
+  /// Called every time the painter is asked to paint: how the engine knows
+  /// that it is on screen.
+  final VoidCallback? onPaint;
+
   /// A run of batchable particles shorter than this is drawn one by one;
   /// small scenes look exactly as they always have.
   static const int spriteThreshold = 32;
@@ -70,6 +75,7 @@ class ParticlePainter extends CustomPainter {
     // unsized); keep that contract so custom shapes drawn relative to it
     // don't move.
     const legacySize = Size.zero;
+    onPaint?.call();
     Particle.useBlendMode(blendMode);
 
     // Trails drawn first (behind particles)

@@ -182,6 +182,7 @@ class BurstEmitter {
     this.enableTrails = false,
     this.controller,
     this.maxPoolSize = 500,
+    this.onParticleExpired,
   })  : position = position ?? _centerOf,
         assert(maxPoolSize >= particleCount,
             'maxPoolSize must be >= particleCount');
@@ -257,6 +258,25 @@ class BurstEmitter {
   /// keep animating. When the pool would exceed this, the oldest particles are
   /// reclaimed for the new burst. Must be >= [particleCount]. Defaults to 500.
   final int maxPoolSize;
+
+  /// Called when one of this emitter's particles reaches the end of its
+  /// lifetime, with the particle as it was in its last moment (position,
+  /// velocity, color).
+  ///
+  /// This is how one burst sets off another — a rocket that climbs and
+  /// then explodes where it burnt out:
+  ///
+  /// ```dart
+  /// final shell = BurstEmitterController();
+  ///
+  /// BurstEmitter(
+  ///   particleCount: 1,
+  ///   pattern: const ConeBurst(spread: 0.2, minSpeed: 500, maxSpeed: 650),
+  ///   particleFactory: (_, __) => rocket(),
+  ///   onParticleExpired: (rocket) => shell.trigger(at: rocket.position),
+  /// )
+  /// ```
+  final void Function(Particle particle)? onParticleExpired;
 
   // --- Internal engine state ---
 
@@ -561,6 +581,12 @@ class BurstEmitter {
 
     tickController(size);
 
+    // Trail points are recorded on a clock, not once per frame, so a trail
+    // is as long on a 120 Hz display as on a 60 Hz one.
+    _trailClock += deltaTime;
+    _recordTrails = _trailClock >= 1 / 64;
+    if (_recordTrails) _trailClock %= 1 / 64;
+
     var alive = 0;
     final guests = _guests;
     if (guests != null) {
@@ -574,9 +600,14 @@ class BurstEmitter {
     _alive = alive;
   }
 
+  double _trailClock = 0;
+  bool _recordTrails = false;
+
   /// Moves and ages [particles]; returns how many are still alive.
   int _advance(List<Particle> particles, double deltaTime) {
     final forces = physics;
+    final expired = onParticleExpired;
+    final recordTrails = enableTrails && _recordTrails;
     var alive = 0;
     for (int i = 0; i < particles.length; i++) {
       final p = particles[i];
@@ -584,13 +615,16 @@ class BurstEmitter {
 
       p.updateAge = p.age + deltaTime;
       if (p.lifetime != null) {
-        if (p.isExpired) continue;
+        if (p.isExpired) {
+          expired?.call(p);
+          continue;
+        }
         ParticleLifetime.update(p);
       }
       alive++;
 
       final position = p.position;
-      if (enableTrails && p.trailEnabled) p.pushTrailPosition(position);
+      if (recordTrails && p.trailEnabled) p.pushTrailPosition(position);
 
       final velocity = p.currentVelocity;
       p.updatePosition = Offset(
@@ -605,10 +639,14 @@ class BurstEmitter {
           deltaTime,
           time: _time,
           cruiseVelocity: p.velocity,
+          target: p.target,
         );
       }
 
-      if (p.rotationSpeed != 0) {
+      if (p.alignToVelocity) {
+        final v = p.currentVelocity;
+        if (v.dx != 0 || v.dy != 0) p.rotation = atan2(v.dy, v.dx) + pi / 2;
+      } else if (p.rotationSpeed != 0) {
         p.updateRotation = p.rotation + deltaTime * p.rotationSpeed;
       }
     }

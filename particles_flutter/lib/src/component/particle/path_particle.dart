@@ -27,6 +27,8 @@ class PathParticle extends Particle {
     required super.velocity,
     this.strokeWidth = 0,
     super.rotationSpeed,
+    super.alignToVelocity,
+    super.target,
     super.startPosition,
     super.lifetime,
     super.endColor,

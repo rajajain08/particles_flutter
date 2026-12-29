@@ -22,6 +22,8 @@ class RoundRectangularParticle extends Particle {
     required super.color,
     required super.velocity,
     super.rotationSpeed,
+    super.alignToVelocity,
+    super.target,
     super.startPosition,
     super.lifetime,
     super.endColor,

@@ -1,0 +1,372 @@
+// 3.6 engine additions: spring targets, facing the direction of travel,
+// timed trails, the per-frame hook, sub-emitters, pausing while hidden and
+// particles added to a running list.
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:particles_flutter/particles_flutter.dart';
+
+Widget _host(Widget child, {Size size = const Size(400, 300)}) => MaterialApp(
+      home: Center(
+        child: SizedBox(width: size.width, height: size.height, child: child),
+      ),
+    );
+
+Future<void> _run(WidgetTester tester, double seconds, {int fps = 60}) async {
+  final frames = (seconds * fps).round();
+  for (var i = 0; i < frames; i++) {
+    await tester.pump(Duration(microseconds: 1000000 ~/ fps));
+  }
+}
+
+CircularParticle _dot({
+  Offset velocity = Offset.zero,
+  Offset? at,
+  Offset? target,
+  double? lifetime,
+  bool trail = false,
+}) =>
+    CircularParticle(
+      radius: 2,
+      color: Colors.white,
+      velocity: velocity,
+      startPosition: at,
+      target: target,
+      lifetime: lifetime,
+      trailEnabled: trail,
+      trailLength: 12,
+    );
+
+void main() {
+  group('spring to target', () {
+    testWidgets('particles settle on their targets without overshooting',
+        (tester) async {
+      final particles = [
+        for (var i = 0; i < 10; i++)
+          _dot(at: const Offset(20, 20), target: Offset(100.0 + i * 20, 200)),
+      ];
+      var maxY = 0.0;
+      await tester.pumpWidget(_host(Particles(
+        particlePhysics: const ParticlePhysics(gravityScale: 0, spring: 60),
+        particles: particles,
+        onTick: (list, _) {
+          for (final p in list) {
+            maxY = max(maxY, p.position.dy);
+          }
+        },
+      )));
+      await _run(tester, 3);
+      for (var i = 0; i < particles.length; i++) {
+        expect((particles[i].position - Offset(100.0 + i * 20, 200)).distance,
+            lessThan(0.5));
+        expect(particles[i].currentVelocity.distance, lessThan(1));
+      }
+      expect(maxY, lessThan(200.5), reason: 'critical damping: no overshoot');
+    });
+
+    testWidgets('a knocked particle comes back; lower damping swings past',
+        (tester) async {
+      final firm =
+          _dot(at: const Offset(200, 150), target: const Offset(200, 150));
+      final springy =
+          _dot(at: const Offset(200, 150), target: const Offset(200, 150));
+      var leftmost = double.infinity;
+      await tester.pumpWidget(_host(Column(children: [
+        Expanded(
+          child: Particles(
+            particlePhysics: const ParticlePhysics(gravityScale: 0, spring: 80),
+            particles: [firm],
+          ),
+        ),
+        Expanded(
+          child: Particles(
+            particlePhysics: const ParticlePhysics(
+                gravityScale: 0, spring: 80, springDamping: 0.2),
+            particles: [springy],
+            onTick: (list, _) =>
+                leftmost = min(leftmost, list.single.position.dx),
+          ),
+        ),
+      ])));
+      await tester.pump(const Duration(milliseconds: 16));
+      firm.position = const Offset(300, 150);
+      springy.position = const Offset(300, 150);
+      await _run(tester, 4);
+      expect((firm.position - const Offset(200, 150)).distance, lessThan(0.5));
+      expect((springy.position - const Offset(200, 150)).distance, lessThan(3));
+      // It started 100 px to the right of its target and swung well past
+      // it to the left before settling.
+      expect(leftmost, lessThan(180));
+    });
+
+    testWidgets('particles without a target are left alone', (tester) async {
+      final free =
+          _dot(velocity: const Offset(50, 0), at: const Offset(10, 100));
+      await tester.pumpWidget(_host(Particles(
+        particlePhysics: const ParticlePhysics(gravityScale: 0, spring: 200),
+        particles: [free],
+      )));
+      await _run(tester, 1);
+      expect(free.position.dx, closeTo(60, 2));
+      expect(free.position.dy, closeTo(100, 0.01));
+    });
+
+    test('a very stiff spring on a long frame still settles', () {
+      const physics =
+          ParticlePhysics(gravityScale: 0, spring: 5000, springDamping: 1);
+      var position = const Offset(0, 0), velocity = Offset.zero;
+      const target = Offset(100, 0);
+      for (var i = 0; i < 200; i++) {
+        velocity = physics.integrate(velocity, position, 0.1, target: target);
+        position += velocity * 0.1;
+        expect(position.dx.isFinite, isTrue);
+        expect(position.dx, inInclusiveRange(-1, 101));
+      }
+      expect(position.dx, closeTo(100, 0.5));
+    });
+
+    testWidgets('new targets morph the particles to a new place',
+        (tester) async {
+      final particles = [
+        for (var i = 0; i < 5; i++)
+          _dot(at: const Offset(50, 50), target: const Offset(50, 50)),
+      ];
+      await tester.pumpWidget(_host(Particles(
+        particlePhysics: const ParticlePhysics(gravityScale: 0, spring: 60),
+        particles: particles,
+      )));
+      await _run(tester, 0.5);
+      for (final p in particles) {
+        p.target = const Offset(300, 200);
+      }
+      await _run(tester, 3);
+      for (final p in particles) {
+        expect((p.position - const Offset(300, 200)).distance, lessThan(0.5));
+      }
+    });
+  });
+
+  group('alignToVelocity', () {
+    testWidgets('the top of the particle points where it is going',
+        (tester) async {
+      TriangularParticle arrow(Offset velocity) => TriangularParticle(
+            width: 6,
+            height: 10,
+            color: Colors.white,
+            velocity: velocity,
+            alignToVelocity: true,
+            rotationSpeed: 9, // ignored while it moves
+            startPosition: const Offset(200, 150),
+          );
+      final up = arrow(const Offset(0, -40));
+      final right = arrow(const Offset(40, 0));
+      final down = arrow(const Offset(0, 40));
+      final left = arrow(const Offset(-40, 0));
+      await tester.pumpWidget(_host(Particles(
+        particles: [up, right, down, left],
+      )));
+      await _run(tester, 0.2);
+      double turn(Particle p) => (p.rotation % (2 * pi) + 2 * pi) % (2 * pi);
+      expect(turn(up), closeTo(0, 1e-6));
+      expect(turn(right), closeTo(pi / 2, 1e-6));
+      expect(turn(down), closeTo(pi, 1e-6));
+      expect(turn(left), closeTo(3 * pi / 2, 1e-6));
+    });
+
+    testWidgets('it follows a curving path, and works for burst particles',
+        (tester) async {
+      final curving = RectangularParticle(
+        width: 2,
+        height: 12,
+        color: Colors.white,
+        velocity: const Offset(60, 0),
+        alignToVelocity: true,
+        startPosition: const Offset(50, 50),
+      );
+      final controller = BurstEmitterController();
+      final emitter = BurstEmitter(
+        controller: controller,
+        particleCount: 12,
+        pattern: const RadialBurst(minSpeed: 100, maxSpeed: 100),
+        particleFactory: (_, __) => TriangularParticle(
+          width: 4,
+          height: 8,
+          color: Colors.white,
+          velocity: Offset.zero,
+          alignToVelocity: true,
+          lifetime: 5,
+        ),
+      );
+      await tester.pumpWidget(_host(Particles(
+        particlePhysics: const ParticlePhysics(gravityScale: 200),
+        particles: [curving],
+        burstEmitters: [emitter],
+      )));
+      controller.trigger();
+      await _run(tester, 0.5);
+      final v = curving.currentVelocity;
+      expect(v.dy, greaterThan(50), reason: 'gravity bent its path');
+      expect(curving.rotation, closeTo(atan2(v.dy, v.dx) + pi / 2, 0.05));
+      for (final p in emitter.particles) {
+        final pv = p.currentVelocity;
+        expect(p.rotation, closeTo(atan2(pv.dy, pv.dx) + pi / 2, 1e-6));
+      }
+    });
+  });
+
+  group('trails', () {
+    testWidgets('a trail is as long at 120 fps as at 60 fps', (tester) async {
+      Future<double> trailLength(int fps) async {
+        final comet = _dot(
+            velocity: const Offset(120, 0),
+            at: const Offset(10, 100),
+            trail: true);
+        await tester.pumpWidget(_host(Particles(
+          key: ValueKey(fps),
+          particles: [comet],
+        )));
+        await _run(tester, 1, fps: fps);
+        expect(comet.trailCount, 12);
+        return (comet.position - comet.trailPositionAt(0)).distance;
+      }
+
+      final at60 = await trailLength(60);
+      final at120 = await trailLength(120);
+      final at30 = await trailLength(30);
+      expect(at120, closeTo(at60, at60 * 0.2));
+      expect(at60, inInclusiveRange(20, 30)); // 12 points, 1/64 s apart
+      expect(at30, greaterThan(at60), reason: 'one point per frame at most');
+    });
+  });
+
+  group('onTick', () {
+    testWidgets('runs once a frame with the live particles and the time step',
+        (tester) async {
+      final seen = <double>[];
+      final particles = [for (var i = 0; i < 4; i++) _dot()];
+      List<Particle>? given;
+      await tester.pumpWidget(_host(Particles(
+        timeScale: 2,
+        particles: particles,
+        onTick: (list, dt) {
+          given = list;
+          seen.add(dt);
+          for (final p in list) {
+            p.position = const Offset(7, 7);
+          }
+        },
+      )));
+      await _run(tester, 0.5);
+      expect(seen.length, inInclusiveRange(28, 31));
+      expect(seen.last, closeTo(2 / 60, 1e-3), reason: 'scaled time');
+      expect(given, same(particles));
+      expect(particles.every((p) => p.position == const Offset(7, 7)), isTrue);
+    });
+  });
+
+  group('BurstEmitter.onParticleExpired', () {
+    testWidgets('a rocket sets off a shell where it burns out', (tester) async {
+      final shell = BurstEmitterController();
+      final ended = <Offset>[];
+      final rocket = BurstEmitter(
+        particleCount: 1,
+        position: (size) => Offset(size.width / 2, size.height),
+        pattern: const DirectionalBurst(
+            angle: -pi / 2, spreadVariance: 0, minSpeed: 200, maxSpeed: 200),
+        particleFactory: (_, __) => _dot(lifetime: 0.5),
+        onParticleExpired: (p) {
+          ended.add(p.position);
+          shell.trigger(at: p.position);
+        },
+      );
+      final burst = BurstEmitter(
+        controller: shell,
+        particleCount: 20,
+        particleFactory: (_, __) => _dot(lifetime: 1),
+      );
+      await tester.pumpWidget(_host(Particles(
+        particles: const [],
+        burstEmitters: [rocket, burst],
+      )));
+      await _run(tester, 0.4);
+      expect(ended, isEmpty);
+      await _run(tester, 0.2);
+      expect(ended, hasLength(1), reason: 'once per particle');
+      expect(ended.single.dy, closeTo(300 - 100, 8));
+      final sparks = burst.particles.where((p) => !p.isExpired).toList();
+      expect(sparks, hasLength(20));
+      for (final spark in sparks) {
+        expect((spark.position - ended.single).distance, lessThan(40));
+      }
+      await _run(tester, 1.5);
+      expect(ended, hasLength(1));
+    });
+  });
+
+  group('hidden', () {
+    testWidgets('nothing is simulated while the widget is not painted',
+        (tester) async {
+      final mover =
+          _dot(velocity: const Offset(100, 0), at: const Offset(0, 50));
+      var ticks = 0;
+      Widget scene({required bool hidden, bool always = false}) =>
+          _host(Offstage(
+            offstage: hidden,
+            child: Particles(
+              particles: [mover],
+              simulateWhenHidden: always,
+              onTick: (_, __) => ticks++,
+            ),
+          ));
+      await tester.pumpWidget(scene(hidden: false));
+      await _run(tester, 0.5);
+      final shown = mover.position.dx;
+      expect(shown, closeTo(50, 4));
+
+      await tester.pumpWidget(scene(hidden: true));
+      await _run(tester, 0.1); // the last few frames before it notices
+      final parked = mover.position.dx;
+      final ticksParked = ticks;
+      await _run(tester, 2);
+      expect(mover.position.dx, parked, reason: 'out of sight: no simulation');
+      expect(ticks, ticksParked);
+
+      // Back in view: it carries on from where it was, without a jump.
+      await tester.pumpWidget(scene(hidden: false));
+      await _run(tester, 0.5);
+      expect(mover.position.dx, closeTo(parked + 50, 6));
+
+      // Unless asked to keep going.
+      await tester.pumpWidget(scene(hidden: true, always: true));
+      final before = mover.position.dx;
+      await _run(tester, 1);
+      expect(mover.position.dx, closeTo(before + 100, 6));
+    });
+  });
+
+  group('growing the list', () {
+    testWidgets('particles added to a running list are scattered, not piled up',
+        (tester) async {
+      final particles = [for (var i = 0; i < 3; i++) _dot()];
+      await tester.pumpWidget(_host(Particles(
+        particles: particles,
+        random: Random(3),
+      )));
+      await _run(tester, 0.1);
+      particles.addAll([
+        for (var i = 0; i < 20; i++) _dot(),
+        _dot(at: const Offset(11, 12)), // an explicit place is kept
+      ]);
+      await _run(tester, 0.1);
+      final added = particles.sublist(3, 23);
+      expect(added.where((p) => p.position == Offset.zero), isEmpty);
+      expect({for (final p in added) p.position}.length, 20);
+      for (final p in added) {
+        expect(p.position.dx, inInclusiveRange(0, 400));
+        expect(p.position.dy, inInclusiveRange(0, 300));
+      }
+      expect(particles.last.position, const Offset(11, 12));
+    });
+  });
+}

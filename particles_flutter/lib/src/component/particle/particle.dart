@@ -88,6 +88,8 @@ abstract class Particle {
     required this.color,
     required this.velocity,
     this.rotationSpeed = 0,
+    this.alignToVelocity = false,
+    this.target,
     Offset? startPosition,
     // Lifetime
     this.lifetime,
@@ -139,6 +141,27 @@ abstract class Particle {
 
   /// Rotation speed in radians per second. Negative spins counter-clockwise.
   final double rotationSpeed;
+
+  /// Whether the particle keeps turning to face the way it is moving: its
+  /// top (the tip of a triangle, the short end of a tall rectangle) points
+  /// along its velocity. Rain streaks, comets, arrows, birds and fish want
+  /// this; it replaces [rotationSpeed] while the particle is moving.
+  final bool alignToVelocity;
+
+  /// A point this particle is drawn to, or `null` (the default) for none.
+  ///
+  /// It only has an effect together with `ParticlePhysics.spring`, which
+  /// pulls every particle that has a target toward it like a damped spring
+  /// — the particle settles there and returns when something knocks it
+  /// away. Give each particle a point of a letter, a logo or a grid, and
+  /// the particles assemble into it; assign new targets and they morph.
+  ///
+  /// ```dart
+  /// for (var i = 0; i < particles.length; i++) {
+  ///   particles[i].target = points[i]; // e.g. from ParticleShapeSampler
+  /// }
+  /// ```
+  Offset? target;
 
   // --- Lifetime ---
 

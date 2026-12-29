@@ -31,6 +31,8 @@ class TextParticle extends Particle {
     TextStyle? style,
     Color? color,
     super.rotationSpeed,
+    super.alignToVelocity,
+    super.target,
     super.startPosition,
     super.lifetime,
     super.startScale,

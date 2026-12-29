@@ -93,6 +93,8 @@ class Particles extends StatefulWidget {
     this.burstEmitters = const [],
     this.onParticleExpired,
     this.onBurstsComplete,
+    this.onTick,
+    this.simulateWhenHidden = false,
     this.paused = false,
     this.timeScale = 1.0,
     this.clipBehavior = Clip.none,
@@ -173,6 +175,33 @@ class Particles extends StatefulWidget {
   /// celebration overlay or move on to the next screen. Never called while
   /// an emitter repeats forever (`repeatCount: 0`).
   final VoidCallback? onBurstsComplete;
+
+  /// Called once per frame, after the particles have moved and before they
+  /// are painted, with the particles on the canvas and the (scaled) time
+  /// that just passed, in seconds.
+  ///
+  /// This is the place for behaviour the built-in forces do not cover:
+  /// read and write `position`, `currentVelocity`, `target`, `rotation` of
+  /// any particle.
+  ///
+  /// ```dart
+  /// Particles(
+  ///   particles: dots,
+  ///   // Everything drifts toward the centre of the canvas.
+  ///   onTick: (particles, dt) {
+  ///     for (final p in particles) {
+  ///       p.currentVelocity += (center - p.position) * 0.5 * dt;
+  ///     }
+  ///   },
+  /// )
+  /// ```
+  final void Function(List<Particle> particles, double deltaTime)? onTick;
+
+  /// Whether the simulation keeps running while the widget is not being
+  /// painted — scrolled out of view in a list, behind an `Offstage`, at
+  /// zero opacity. By default it stops (and costs nothing) until it is
+  /// painted again, then carries on where it was.
+  final bool simulateWhenHidden;
 
   /// Freezes the simulation. While paused the widget schedules no frames at
   /// all, so it costs nothing. ([interaction] still responds: a tap can
@@ -332,6 +361,19 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
   /// report the busy → idle edge through [Particles.onBurstsComplete].
   bool _burstsBusy = false;
 
+  /// Ticks since the painter last ran. More than a couple means nobody is
+  /// looking: the widget is scrolled away, offstage or fully transparent.
+  int _ticksSincePaint = 0;
+
+  /// Trail points are recorded on this clock, not once per frame, so a
+  /// trail is as long on a 120 Hz display as on a 60 Hz one.
+  double _trailClock = 0;
+  static const double _trailInterval = 1 / 64;
+
+  /// How many entries of the particle list the engine has already placed;
+  /// particles added to the list later are scattered when they turn up.
+  int _placed = 0;
+
   @override
   void initState() {
     super.initState();
@@ -341,6 +383,8 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
     if (width != null && height != null) _layout(Size(width, height));
     PaintingBinding.instance.systemFonts.addListener(_repaint);
   }
+
+  void _sawPaint() => _ticksSincePaint = 0;
 
   /// Repaints without advancing the simulation: text particles redo their
   /// layout when a font arrives (on the web, emoji fonts load late), and a
@@ -403,6 +447,7 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
       }
     }
 
+    _placed = _source.length;
     _emitCursor = 0;
     _emitCountdown = 0;
     _engineEmits = false;
@@ -461,10 +506,21 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
   /// Executes every frame.
   void _tick(double rawDeltaTime, double _) {
     if (!mounted || !_initialized) return;
+    if (++_ticksSincePaint > 3 && !widget.simulateWhenHidden) {
+      // Not painted for a few frames: out of sight. Keep asking for a
+      // repaint (that is how we find out we are visible again) and leave
+      // the scene as it is.
+      _ticksSincePaint = 4;
+      _pulse.ping();
+      return;
+    }
     var deltaTime = rawDeltaTime;
     if (deltaTime > _maxDeltaTime) deltaTime = _maxDeltaTime;
     deltaTime *= widget.timeScale;
     _time += deltaTime;
+    _trailClock += deltaTime;
+    final bool recordTrails = _trailClock >= _trailInterval;
+    if (recordTrails) _trailClock %= _trailInterval;
 
     final width = _size.width, height = _size.height;
     final boundType = widget.boundType;
@@ -476,6 +532,22 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
     _emit(deltaTime);
 
     final particles = _particles;
+    if (emitter == null) {
+      // Particles added to the list after the scene started have not been
+      // given a place yet.
+      if (particles.length > _placed) {
+        for (int index = _placed; index < particles.length; index++) {
+          final p = particles[index];
+          if (!p.hasExplicitStartPosition && p.position == Offset.zero) {
+            p.position = Offset(
+              _rng.nextDouble() * width,
+              _rng.nextDouble() * height,
+            );
+          }
+        }
+      }
+      _placed = particles.length;
+    }
     for (int index = 0; index < particles.length; index++) {
       final p = particles[index];
 
@@ -504,7 +576,7 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
       }
 
       // Trail: record position before moving
-      if (p.trailEnabled) p.pushTrailPosition(p.position);
+      if (recordTrails && p.trailEnabled) p.pushTrailPosition(p.position);
 
       // Update particle position
       final velocity = p.currentVelocity;
@@ -533,14 +605,19 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
           deltaTime,
           time: _time,
           cruiseVelocity: p.velocity,
+          target: p.target,
         );
       }
 
       // Update particle rotation
-      if (p.rotationSpeed != 0) {
+      if (p.alignToVelocity) {
+        final v = p.currentVelocity;
+        if (v.dx != 0 || v.dy != 0) p.rotation = atan2(v.dy, v.dx) + pi / 2;
+      } else if (p.rotationSpeed != 0) {
         p.updateRotation = p.rotation + deltaTime * p.rotationSpeed;
       }
     }
+    widget.onTick?.call(particles, deltaTime);
     if (widget.connectDots) {
       connectLines();
     } else {
@@ -871,6 +948,7 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
           burstEmitters: widget.burstEmitters,
           batched: widget.batched,
           blendMode: widget.blendMode,
+          onPaint: _sawPaint,
           devicePixelRatio: MediaQuery.maybeDevicePixelRatioOf(context) ??
               View.maybeOf(context)?.devicePixelRatio ??
               1,
