@@ -1,9 +1,23 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:particles_flutter/src/component/particle/particle.dart';
 
 /// Styling for the lines drawn between close particles when
-/// [Particles.connectDots] is enabled.
+/// `Particles.connectDots` is enabled — the classic "particle network" /
+/// constellation look.
+///
+/// ```dart
+/// Particles(
+///   connectDots: true,
+///   connectionStyle: const ConnectionStyle(
+///     maxDistance: 140,
+///     color: Colors.white24,
+///     strokeWidth: 1,
+///   ),
+///   particles: dots,
+/// )
+/// ```
 class ConnectionStyle {
+  /// Creates a connection style.
   const ConnectionStyle({
     this.maxDistance = 110,
     this.color,
@@ -14,7 +28,9 @@ class ConnectionStyle {
   /// Particles closer than this (in px) get connected.
   final double maxDistance;
 
-  /// Line color. `null` uses the origin particle's color.
+  /// Line color. `null` uses the color of one of the two particles, and the
+  /// line then fades with them: it is never more opaque than the fainter of
+  /// its two ends.
   final Color? color;
 
   /// Line stroke width.
@@ -24,15 +40,40 @@ class ConnectionStyle {
   final bool distanceFade;
 }
 
+/// One connecting line between two particles. Created, pooled and painted by
+/// the engine; you normally never need this class — style the lines with
+/// [ConnectionStyle] instead.
 class ParticleLine extends CustomPainter {
+  /// Creates a line from [origin] to [destination] that is [length] px long.
   ParticleLine(this.origin, this.destination, this.length,
       [this.style = const ConnectionStyle()]);
+
+  /// The paint used for the most recently drawn line.
   static Paint? randomColorPaint;
+
+  static final Paint _linePaint = Particle.sharedPaint();
+
+  /// Particle the line starts at (and takes its color from).
   Particle origin;
+
+  /// Particle the line ends at.
   Particle destination;
+
+  /// Distance between the two particles in pixels.
   double length;
+
+  /// How the line is drawn.
   ConnectionStyle style;
 
+  /// The color a line borrows from its particles when the style names none:
+  /// the origin's color, at the opacity of whichever end is fainter.
+  Color get endpointColor {
+    final from = origin.paintColor;
+    final toAlpha = destination.paintColor.a;
+    return toAlpha < from.a ? from.withValues(alpha: toAlpha) : from;
+  }
+
+  /// Points the pooled line at a new pair of particles.
   void reset(Particle newOrigin, Particle newDestination, double newLength) {
     origin = newOrigin;
     destination = newDestination;
@@ -41,19 +82,16 @@ class ParticleLine extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    var color = style.color ?? origin.color;
+    var color = style.color ?? endpointColor;
     if (style.distanceFade) {
       final fade = (1 - length / style.maxDistance).clamp(0.0, 1.0);
       color = color.withValues(alpha: color.a * fade);
     }
-    randomColorPaint = Paint()
+    final paint = _linePaint
       ..color = color
       ..strokeWidth = style.strokeWidth;
-    canvas.drawLine(
-      (origin).position,
-      (destination).position,
-      randomColorPaint!,
-    );
+    randomColorPaint = paint;
+    canvas.drawLine(origin.position, destination.position, paint);
   }
 
   @override

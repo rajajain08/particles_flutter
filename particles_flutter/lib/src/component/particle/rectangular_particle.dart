@@ -1,60 +1,61 @@
 import 'dart:ui';
-import 'package:flutter/animation.dart';
+
+import 'package:flutter/foundation.dart' show internal;
 import 'package:particles_flutter/src/component/particle/particle.dart';
 
-/// Single Rectangular Particle
+/// A filled rectangle particle. Combine with [rotationSpeed] for tumbling
+/// paper, or a tall thin rectangle for rain streaks and sparks.
+///
+/// ```dart
+/// RectangularParticle(
+///   width: 6,
+///   height: 12,
+///   color: Colors.pink,
+///   velocity: const Offset(0, 80),
+///   rotationSpeed: 3, // radians per second
+/// )
+/// ```
 class RectangularParticle extends Particle {
+  /// Creates a [width] × [height] rectangle centered on its position.
   RectangularParticle({
     required this.height,
     required this.width,
-    required Color color,
-    required Offset velocity,
-    double rotationSpeed = 0,
-    Offset? startPosition,
-    double? lifetime,
-    Color? endColor,
-    List<Color>? colorGradient,
-    Curve colorCurve = const Cubic(0, 0, 1, 1),
-    double startScale = 1.0,
-    double? endScale,
-    Curve scaleCurve = const Cubic(0, 0, 1, 1),
-    double startOpacity = 1.0,
-    double? endOpacity,
-    Curve opacityCurve = const Cubic(0, 0, 1, 1),
-    bool trailEnabled = false,
-    int trailLength = 10,
-    bool trailFade = true,
-  }) : super(
-          color: color,
-          velocity: velocity,
-          rotationSpeed: rotationSpeed,
-          startPosition: startPosition,
-          lifetime: lifetime,
-          endColor: endColor,
-          colorGradient: colorGradient,
-          colorCurve: colorCurve,
-          startScale: startScale,
-          endScale: endScale,
-          scaleCurve: scaleCurve,
-          startOpacity: startOpacity,
-          endOpacity: endOpacity,
-          opacityCurve: opacityCurve,
-          trailEnabled: trailEnabled,
-          trailLength: trailLength,
-          trailFade: trailFade,
-        );
+    required super.color,
+    required super.velocity,
+    super.rotationSpeed,
+    super.startPosition,
+    super.lifetime,
+    super.endColor,
+    super.colorGradient,
+    super.colorCurve,
+    super.startScale,
+    super.endScale,
+    super.scaleCurve,
+    super.startOpacity,
+    super.endOpacity,
+    super.opacityCurve,
+    super.trailEnabled,
+    super.trailLength,
+    super.trailFade,
+    super.trailWidth,
+  });
 
-  /// Define the height of the rectangular particle
+  /// Height of the rectangle in logical pixels.
   final double height;
 
-  /// Define the width of the rectangular particle
+  /// Width of the rectangle in logical pixels.
   final double width;
+
+  /// Whether the engine may draw this particle as a quad in a batch instead
+  /// of calling [paint]: only the plain class, not a subclass.
+  @internal
+  late final bool isSpriteBatchable = runtimeType == RectangularParticle;
 
   @override
   void drawParticle(Canvas canvas, Size size) {
     canvas.drawRect(
       Rect.fromCenter(center: Offset.zero, width: width, height: height),
-      Paint()..color = paintColor,
+      fillPaint,
     );
   }
 }

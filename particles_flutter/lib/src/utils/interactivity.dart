@@ -1,57 +1,74 @@
 import 'dart:math';
 
-import 'package:flutter/material.dart';
-import 'package:particles_flutter/engine.dart';
+import 'package:flutter/widgets.dart';
+import 'package:particles_flutter/src/component/particle/particle.dart';
 import 'package:particles_flutter/src/component/particle_scope.dart';
 
+/// Lets the pointer push particles around: a tap (or click) shoves nearby
+/// particles away, and on desktop/web the hovering cursor parts them.
+///
+/// Pass it to `Particles.interaction`:
+///
+/// ```dart
+/// Particles(
+///   particles: dots,
+///   boundType: BoundType.wrapAround,
+///   interaction: const ParticleInteraction(
+///     awayRadius: 150,      // tap pushes particles this far
+///     enableHover: true,    // mouse cursor repels too
+///     hoverRadius: 90,      // ...within this distance (default: awayRadius)
+///   ),
+/// )
+/// ```
+///
+/// The interaction layer covers the whole canvas and takes tap gestures on
+/// it. Leave `interaction` unset when the particles are a see-through
+/// overlay above tappable UI.
 class ParticleInteraction extends StatefulWidget {
-  /// Creates touch and hover interaction with a particle engine.
-  ///
-  /// For use in the [interaction] field of [Particles]
-  ///
-  /// Defines hover interaction for interfaces with a cursor.
-  /// Defines touch gesture interaction for mobile device interfaces.
+  /// Creates tap and hover interaction for a [Particles] engine.
   const ParticleInteraction({
-    Key? key,
+    super.key,
     this.onTapAnimation = true,
     this.awayRadius = 100,
     this.awayAnimationDuration = const Duration(milliseconds: 600),
     this.awayAnimationCurve = Curves.easeIn,
     this.enableHover = false,
-    this.hoverRadius = 80,
-  }) : super(key: key);
+    double? hoverRadius,
+  }) : _hoverRadius = hoverRadius;
 
+  /// An interaction that does nothing.
   const ParticleInteraction.none({
-    Key? key,
+    super.key,
     this.onTapAnimation = false,
     this.awayRadius = 0,
     this.awayAnimationDuration = Duration.zero,
     this.awayAnimationCurve = Curves.easeIn,
     this.enableHover = false,
-    this.hoverRadius = 0,
-  }) : super(key: key);
+    double? hoverRadius = 0,
+  }) : _hoverRadius = hoverRadius;
 
-  /// Define the radius of a tap gesture.
-  ///
-  /// Particles will be pushed away from the gesture by this amount.
+  /// Radius of a tap, in pixels. Particles inside it are pushed out to its
+  /// edge.
   final double awayRadius;
 
-  /// Toggle interactions with particles with touch controls.
+  /// Whether particles glide away from a tap (true) or jump there instantly
+  /// (false).
   final bool onTapAnimation;
 
-  /// Define the length of time that movement caused by a gesture will occur.
+  /// How long the glide away from a tap takes.
   final Duration awayAnimationDuration;
 
-  /// Define the [Curve] of movement away from the cursor/gesture.
+  /// Easing of the glide away from a tap.
   final Curve awayAnimationCurve;
 
-  /// Toggle interactions with particles from a cursor.
+  /// Whether a hovering mouse cursor pushes particles away.
   final bool enableHover;
 
-  /// Define the radius of the cursor for hover interaction.
-  ///
-  /// Particles within this distance are pushed away from the cursor.
-  final double hoverRadius;
+  /// Radius of the cursor's push, in pixels. Particles within this distance
+  /// are pushed out to its edge. Defaults to [awayRadius], so the cursor
+  /// reaches as far as a tap does.
+  double get hoverRadius => _hoverRadius ?? awayRadius;
+  final double? _hoverRadius;
 
   @override
   State<ParticleInteraction> createState() => _InteractivityState();
@@ -60,93 +77,80 @@ class ParticleInteraction extends StatefulWidget {
 class _InteractivityState extends State<ParticleInteraction>
     with TickerProviderStateMixin {
   final List<AnimationController> _activeControllers = [];
-  DateTime _lastHoverTime = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// The engine's live particle list, provided via [ParticleScope].
   List<Particle> get _particles => ParticleScope.of(context);
 
-  void onTapGesture(double tapdx, double tapdy) {
-    final particles = _particles;
-    double directiondx;
-    double directiondy;
-    List<double> distance = [];
-    double noAnimationDistance = 0;
+  /// Where a particle at [position] ends up after a push of [radius] from
+  /// [center], or null when it is out of reach.
+  static Offset? _pushed(Offset position, Offset center, double radius) {
+    final dx = position.dx - center.dx;
+    final dy = position.dy - center.dy;
+    final distance = sqrt(dx * dx + dy * dy);
+    if (distance >= radius) return null;
+    // A particle exactly under the pointer has no direction to flee in.
+    if (distance <= 0.0001) return position;
+    final push = (radius - distance) / distance;
+    return Offset(position.dx + dx * push, position.dy + dy * push);
+  }
 
-    if (widget.onTapAnimation) {
-      final awayAnimationController = AnimationController(
-          duration: widget.awayAnimationDuration, vsync: this);
-      _activeControllers.add(awayAnimationController);
-      awayAnimationController.reset();
-      List<Animation<Offset>> awayAnimation = [];
-      awayAnimationController.forward();
-      for (int index = 0; index < particles.length; index++) {
-        distance.add(sqrt(((tapdx - particles[index].position.dx) *
-                (tapdx - particles[index].position.dx)) +
-            ((tapdy - particles[index].position.dy) *
-                (tapdy - particles[index].position.dy))));
-        if (distance[index] <= 0.0001) {
-          directiondx = 0;
-          directiondy = 0;
-        } else {
-          directiondx =
-              (tapdx - particles[index].position.dx) / distance[index];
-          directiondy =
-              (tapdy - particles[index].position.dy) / distance[index];
-        }
-        Offset begin = particles[index].position;
-        awayAnimation.add(
-          Tween<Offset>(
-                  begin: begin,
-                  end: Offset(
-                    particles[index].position.dx -
-                        (widget.awayRadius - distance[index]) * directiondx,
-                    particles[index].position.dy -
-                        (widget.awayRadius - distance[index]) * directiondy,
-                  ))
-              .animate(CurvedAnimation(
-                  parent: awayAnimationController,
-                  curve: widget.awayAnimationCurve))
-            ..addListener(
-              () {
-                // Positions are mutated directly; the engine repaints every
-                // frame, so no setState is needed here.
-                if (distance[index] < widget.awayRadius) {
-                  particles[index].updatePosition = awayAnimation[index].value;
-                }
-                if (awayAnimationController.isCompleted &&
-                    index == particles.length - 1) {
-                  _activeControllers.remove(awayAnimationController);
-                  awayAnimationController.dispose();
-                }
-              },
-            ),
-        );
+  void _onTap(Offset tap) {
+    final radius = widget.awayRadius;
+    if (radius <= 0) return;
+    final particles = _particles;
+
+    if (!widget.onTapAnimation ||
+        widget.awayAnimationDuration <= Duration.zero) {
+      for (int i = 0; i < particles.length; i++) {
+        final target = _pushed(particles[i].position, tap, radius);
+        if (target != null) particles[i].updatePosition = target;
       }
-    } else {
-      for (int index = 0; index < particles.length; index++) {
-        noAnimationDistance = sqrt(((tapdx - particles[index].position.dx) *
-                (tapdx - particles[index].position.dx)) +
-            ((tapdy - particles[index].position.dy) *
-                (tapdy - particles[index].position.dy)));
-        if (noAnimationDistance <= 0.0001) {
-          directiondx = 0;
-          directiondy = 0;
-        } else {
-          directiondx =
-              (tapdx - particles[index].position.dx) / noAnimationDistance;
-          directiondy =
-              (tapdy - particles[index].position.dy) / noAnimationDistance;
-        }
-        if (noAnimationDistance < widget.awayRadius) {
-          particles[index].updatePosition = Offset(
-            particles[index].position.dx -
-                (widget.awayRadius - noAnimationDistance) * directiondx,
-            particles[index].position.dy -
-                (widget.awayRadius - noAnimationDistance) * directiondy,
-          );
-        }
-      }
+      ParticleScope.notifyMoved(context);
+      return;
     }
+
+    // Animate only the particles in reach, with one listener for the lot.
+    final affected = <Particle>[];
+    final begins = <Offset>[];
+    final ends = <Offset>[];
+    for (int i = 0; i < particles.length; i++) {
+      final p = particles[i];
+      final target = _pushed(p.position, tap, radius);
+      if (target == null) continue;
+      affected.add(p);
+      begins.add(p.position);
+      ends.add(target);
+    }
+    if (affected.isEmpty) return;
+
+    final controller = AnimationController(
+      duration: widget.awayAnimationDuration,
+      vsync: this,
+    );
+    _activeControllers.add(controller);
+    final curve = widget.awayAnimationCurve;
+    controller.addListener(() {
+      // Positions are mutated directly; asking the engine to repaint is
+      // enough (and is what keeps a paused scene in step), no setState.
+      final t = curve.transform(controller.value);
+      for (int i = 0; i < affected.length; i++) {
+        affected[i].updatePosition = Offset.lerp(begins[i], ends[i], t)!;
+      }
+      if (mounted) ParticleScope.notifyMoved(context);
+    });
+    controller.forward().whenCompleteOrCancel(() {
+      if (_activeControllers.remove(controller)) controller.dispose();
+    });
+  }
+
+  void _onHover(Offset pointer) {
+    final particles = _particles;
+    final radius = widget.hoverRadius;
+    for (int i = 0; i < particles.length; i++) {
+      final target = _pushed(particles[i].position, pointer, radius);
+      if (target != null) particles[i].updatePosition = target;
+    }
+    ParticleScope.notifyMoved(context);
   }
 
   @override
@@ -158,54 +162,14 @@ class _InteractivityState extends State<ParticleInteraction>
     super.dispose();
   }
 
-  void onHover(double tapdx, double tapdy) {
-    final now = DateTime.now();
-    if (now.difference(_lastHoverTime).inMilliseconds < 16) return;
-    _lastHoverTime = now;
-    final particles = _particles;
-    final radius = widget.hoverRadius;
-    double noAnimationDistance = 0;
-    for (int index = 0; index < particles.length; index++) {
-      noAnimationDistance = sqrt(((tapdx - particles[index].position.dx) *
-              (tapdx - particles[index].position.dx)) +
-          ((tapdy - particles[index].position.dy) *
-              (tapdy - particles[index].position.dy)));
-      var directiondx = 0.0;
-      var directiondy = 0.0;
-      if (noAnimationDistance > 0.0001) {
-        directiondx =
-            (tapdx - particles[index].position.dx) / noAnimationDistance;
-        directiondy =
-            (tapdy - particles[index].position.dy) / noAnimationDistance;
-      }
-      if (noAnimationDistance < radius) {
-        particles[index].updatePosition = Offset(
-          particles[index].position.dx -
-              (radius - noAnimationDistance) * directiondx,
-          particles[index].position.dy -
-              (radius - noAnimationDistance) * directiondy,
-        );
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
       cursor: MouseCursor.defer,
-      onHover: (event) {
-        if (widget.enableHover) {
-          RenderBox getBox = context.findRenderObject() as RenderBox;
-          onHover(getBox.globalToLocal(event.position).dx,
-              getBox.globalToLocal(event.position).dy);
-        }
-      },
+      onHover:
+          widget.enableHover ? (event) => _onHover(event.localPosition) : null,
       child: GestureDetector(
-        onTapDown: (TapDownDetails details) {
-          RenderBox getBox = context.findRenderObject() as RenderBox;
-          onTapGesture(getBox.globalToLocal(details.globalPosition).dx,
-              getBox.globalToLocal(details.globalPosition).dy);
-        },
+        onTapDown: (TapDownDetails details) => _onTap(details.localPosition),
       ),
     );
   }

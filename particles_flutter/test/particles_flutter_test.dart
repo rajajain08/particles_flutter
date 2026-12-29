@@ -123,7 +123,8 @@ void main() {
 
     final after = captured.map((p) => p.position).toList();
     expect(after, isNot(equals(before)),
-        reason: 'originally captured particles must still be the ones animating');
+        reason:
+            'originally captured particles must still be the ones animating');
     expect(tester.takeException(), isNull);
     rebuildTick.dispose();
   });
@@ -215,7 +216,8 @@ void main() {
     runner.stop();
     expect(corrections, isNotEmpty);
     for (final c in corrections) {
-      expect(c.isFinite, isTrue, reason: 'correction must never be Infinity/NaN');
+      expect(c.isFinite, isTrue,
+          reason: 'correction must never be Infinity/NaN');
     }
   });
 }

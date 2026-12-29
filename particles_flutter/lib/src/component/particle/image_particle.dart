@@ -1,108 +1,159 @@
+import 'dart:async';
 import 'dart:ui';
-import 'package:flutter/animation.dart';
+
+import 'package:flutter/painting.dart'
+    show ImageConfiguration, ImageProvider, ImageStreamListener;
 import 'package:particles_flutter/src/component/particle/particle.dart';
 
-/// Single Image Particle
+/// A particle that draws a `dart:ui` [Image] — snowflakes, logos, photos,
+/// sprites.
+///
+/// Load the image once with [ImageParticle.loadImage] and share it between
+/// particles:
+///
+/// ```dart
+/// final image = await ImageParticle.loadImage(
+///   const AssetImage('assets/snowflake.png'),
+/// );
+///
+/// ImageParticle(
+///   particleImage: image,
+///   width: 24,
+///   height: 24,
+///   color: Colors.white, // opacity comes from this color's alpha
+///   velocity: const Offset(0, 40),
+/// )
+/// ```
+///
+/// Only the alpha of [color] (and the opacity-over-lifetime animation) is
+/// applied; the image keeps its own colors.
+///
+/// For a complete effect made of your own images — falling leaves, a logo
+/// shower — see `ParticleEffect.images`, which does the loading for you.
 class ImageParticle extends Particle {
+  /// Creates an image particle drawn at [width] × [height].
   ImageParticle({
     required this.particleImage,
     required this.height,
     required this.width,
-    required Color color,
-    required Offset velocity,
-    double rotationSpeed = 0,
-    Offset? startPosition,
-    double? lifetime,
-    Color? endColor,
-    List<Color>? colorGradient,
-    Curve colorCurve = const Cubic(0, 0, 1, 1),
-    double startScale = 1.0,
-    double? endScale,
-    Curve scaleCurve = const Cubic(0, 0, 1, 1),
-    double startOpacity = 1.0,
-    double? endOpacity,
-    Curve opacityCurve = const Cubic(0, 0, 1, 1),
-    bool trailEnabled = false,
-    int trailLength = 10,
-    bool trailFade = true,
-  }) : super(
-          color: color,
-          velocity: velocity,
-          rotationSpeed: rotationSpeed,
-          startPosition: startPosition,
-          lifetime: lifetime,
-          endColor: endColor,
-          colorGradient: colorGradient,
-          colorCurve: colorCurve,
-          startScale: startScale,
-          endScale: endScale,
-          scaleCurve: scaleCurve,
-          startOpacity: startOpacity,
-          endOpacity: endOpacity,
-          opacityCurve: opacityCurve,
-          trailEnabled: trailEnabled,
-          trailLength: trailLength,
-          trailFade: trailFade,
-        );
+    this.filterQuality = FilterQuality.low,
+    required super.color,
+    required super.velocity,
+    super.rotationSpeed,
+    super.startPosition,
+    super.lifetime,
+    super.endColor,
+    super.colorGradient,
+    super.colorCurve,
+    super.startScale,
+    super.endScale,
+    super.scaleCurve,
+    super.startOpacity,
+    super.endOpacity,
+    super.opacityCurve,
+    super.trailEnabled,
+    super.trailLength,
+    super.trailFade,
+    super.trailWidth,
+  });
 
+  /// Creates an image particle sized as a fraction of the image's own pixel
+  /// size: `sizeRatio: 0.5` draws it at half size.
   ImageParticle.ratio({
     required this.particleImage,
-
-    /// % Ratio of the original image size
     required double sizeRatio,
-    required Color color,
-    required Offset velocity,
-    double rotationSpeed = 0,
-    Offset? startPosition,
-    double? lifetime,
-    Color? endColor,
-    List<Color>? colorGradient,
-    Curve colorCurve = const Cubic(0, 0, 1, 1),
-    double startScale = 1.0,
-    double? endScale,
-    Curve scaleCurve = const Cubic(0, 0, 1, 1),
-    double startOpacity = 1.0,
-    double? endOpacity,
-    Curve opacityCurve = const Cubic(0, 0, 1, 1),
-    bool trailEnabled = false,
-    int trailLength = 10,
-    bool trailFade = true,
-  })  : this.height = particleImage.height.toDouble() * sizeRatio,
-        this.width = particleImage.width.toDouble() * sizeRatio,
-        super(
-          color: color,
-          velocity: velocity,
-          rotationSpeed: rotationSpeed,
-          startPosition: startPosition,
-          lifetime: lifetime,
-          endColor: endColor,
-          colorGradient: colorGradient,
-          colorCurve: colorCurve,
-          startScale: startScale,
-          endScale: endScale,
-          scaleCurve: scaleCurve,
-          startOpacity: startOpacity,
-          endOpacity: endOpacity,
-          opacityCurve: opacityCurve,
-          trailEnabled: trailEnabled,
-          trailLength: trailLength,
-          trailFade: trailFade,
-        );
+    this.filterQuality = FilterQuality.low,
+    required super.color,
+    required super.velocity,
+    super.rotationSpeed,
+    super.startPosition,
+    super.lifetime,
+    super.endColor,
+    super.colorGradient,
+    super.colorCurve,
+    super.startScale,
+    super.endScale,
+    super.scaleCurve,
+    super.startOpacity,
+    super.endOpacity,
+    super.opacityCurve,
+    super.trailEnabled,
+    super.trailLength,
+    super.trailFade,
+    super.trailWidth,
+  })  : height = particleImage.height.toDouble() * sizeRatio,
+        width = particleImage.width.toDouble() * sizeRatio;
 
+  /// Loads the image behind any [ImageProvider] — `AssetImage`,
+  /// `NetworkImage`, `FileImage`, `MemoryImage` — as the `dart:ui` [Image]
+  /// an [ImageParticle] draws.
+  ///
+  /// ```dart
+  /// final leaf =
+  ///     await ImageParticle.loadImage(const AssetImage('assets/leaf.png'));
+  /// ```
+  ///
+  /// Pass `createLocalImageConfiguration(context)` as [configuration] to
+  /// pick the asset variant for the device's pixel ratio. For an animated
+  /// image the first frame is returned.
+  ///
+  /// The caller owns the returned image and should `dispose()` it when the
+  /// particles using it are gone. The future completes with an error if the
+  /// image cannot be loaded.
+  static Future<Image> loadImage(
+    ImageProvider provider, {
+    ImageConfiguration configuration = ImageConfiguration.empty,
+  }) {
+    final completer = Completer<Image>();
+    final stream = provider.resolve(configuration);
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (info, _) {
+        if (!completer.isCompleted) {
+          // Our own handle: the image cache is free to drop its copy.
+          completer.complete(info.image.clone());
+        }
+        info.dispose();
+        stream.removeListener(listener);
+      },
+      onError: (error, stackTrace) {
+        if (!completer.isCompleted) completer.completeError(error, stackTrace);
+        stream.removeListener(listener);
+      },
+    );
+    stream.addListener(listener);
+    return completer.future;
+  }
+
+  /// The decoded image to draw. The particle does not dispose it.
   final Image particleImage;
 
-  /// Define the height of the image particle
+  /// Drawn height in logical pixels.
   final double height;
 
-  /// Define the width of the image particle
+  /// Drawn width in logical pixels.
   final double width;
+
+  /// How the image is sampled when it is scaled or rotated. The default,
+  /// [FilterQuality.low], smooths it; use [FilterQuality.none] to keep pixel
+  /// art crisp.
+  final FilterQuality filterQuality;
+
+  static final Paint _imagePaint = Particle.sharedPaint();
 
   @override
   void drawParticle(Canvas canvas, Size size) {
-    Rect src = Rect.fromLTWH(
+    final src = Rect.fromLTWH(
         0, 0, particleImage.width.toDouble(), particleImage.height.toDouble());
-    Rect dest =
+    final dest =
         Rect.fromCenter(center: Offset.zero, width: width, height: height);
-    canvas.drawImageRect(particleImage, src, dest, Paint()..color = paintColor);
+    canvas.drawImageRect(
+      particleImage,
+      src,
+      dest,
+      _imagePaint
+        ..color = paintColor
+        ..filterQuality = filterQuality,
+    );
   }
 }
