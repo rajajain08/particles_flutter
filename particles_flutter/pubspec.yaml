@@ -3,7 +3,7 @@ description: >-
   Particle effects for Flutter: confetti, snow, fireworks, rain, sparkle,
   floating hearts and emoji, animated particle background. One-line presets
   on a fast particle engine.
-version: 3.5.0
+version: 3.6.0
 homepage: https://particles-flutter.vercel.app
 repository: https://github.com/rajajain08/particles_flutter/tree/master/particles_flutter
 issue_tracker: https://github.com/rajajain08/particles_flutter/issues
@@ -42,5 +42,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+  leak_tracker_flutter_testing: any
 
 flutter:

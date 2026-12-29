@@ -1,13 +1,18 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui show Image;
 import 'dart:ui' show PointMode;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/rendering.dart';
 import 'package:particles_flutter/src/component/particle/circular_particle.dart';
 import 'package:particles_flutter/src/component/particle/confetti_particle.dart';
+import 'package:particles_flutter/src/component/particle/image_particle.dart';
 import 'package:particles_flutter/src/component/particle/particle.dart';
 import 'package:particles_flutter/src/component/particle/rectangular_particle.dart';
+import 'package:particles_flutter/src/component/particle/text_particle.dart';
 import 'package:particles_flutter/src/component/particle_line.dart';
+import 'package:particles_flutter/src/painters/image_atlas.dart';
 import 'package:particles_flutter/src/painters/sprite_batch.dart';
 import 'package:particles_flutter/src/utils/burst_emitter.dart';
 
@@ -21,6 +26,7 @@ class ParticlePainter extends CustomPainter {
     int Function()? activeLineCount,
     this.burstEmitters = const [],
     this.batched = true,
+    this.clipped = false,
     this.devicePixelRatio = 1,
     this.blendMode = BlendMode.srcOver,
     this.onPaint,
@@ -42,9 +48,17 @@ class ParticlePainter extends CustomPainter {
   /// so the particle lists cannot be captured when the painter is built.
   final List<BurstEmitter> burstEmitters;
 
-  /// Whether runs of plain circles are drawn from the sprite sheet in one
-  /// call instead of one by one.
+  /// Whether long runs of simple particles (plain circles, rectangles,
+  /// confetti, images and text) and the lines of a network go to the
+  /// canvas in a few big draw calls instead of one by one.
   final bool batched;
+
+  /// Whether whatever is drawn outside the canvas is clipped away
+  /// (`Particles.clipBehavior` is not `Clip.none`). Batched particles and
+  /// lines that lie wholly outside the canvas are then left out of their
+  /// batch: nobody could see them. Without a clip they can show beside the
+  /// widget, so everything is drawn.
+  final bool clipped;
 
   /// Physical pixels per logical pixel, used to pick sharp sprites.
   final double devicePixelRatio;
@@ -69,6 +83,11 @@ class ParticlePainter extends CustomPainter {
     ..strokeCap = StrokeCap.round
     ..style = PaintingStyle.stroke);
 
+  /// Whether this paint leaves out what lies outside the canvas, and the
+  /// right and bottom edge of the canvas (its left and top are zero).
+  bool _culling = false;
+  double _right = 0, _bottom = 0;
+
   @override
   void paint(Canvas canvas, Size size) {
     // Particles have always been handed a zero size (the canvas used to be
@@ -76,6 +95,10 @@ class ParticlePainter extends CustomPainter {
     // don't move.
     const legacySize = Size.zero;
     onPaint?.call();
+    _paintStamp++;
+    _culling = clipped && size.isFinite && !size.isEmpty;
+    _right = size.width;
+    _bottom = size.height;
     Particle.useBlendMode(blendMode);
 
     // Trails drawn first (behind particles)
@@ -86,11 +109,11 @@ class ParticlePainter extends CustomPainter {
       }
     }
 
-    _paintParticles(canvas, particles, size, burst: false);
+    _paintParticles(canvas, particles, size, particles, burst: false);
 
     // Render burst particles — skip expired ones (dead-slot pattern)
     for (final burst in burstEmitters) {
-      _paintParticles(canvas, burst.particles, size, burst: true);
+      _paintParticles(canvas, burst.particles, size, burst, burst: true);
     }
 
     final int active = activeLineCount();
@@ -101,11 +124,19 @@ class ParticlePainter extends CustomPainter {
     Particle.useBlendMode(BlendMode.srcOver);
   }
 
+  /// Counts calls of [paint]: how an [ImageAtlas] tells the images this
+  /// paint draws from those it no longer needs.
+  static int _paintStamp = 0;
+
   /// How the engine can draw a particle without calling its `paint`.
   static const int _individually = 0;
   static const int _asCircle = 1;
   static const int _asBox = 2;
   static const int _asConfetti = 3;
+
+  /// An image or a piece of text: drawn from an [ImageAtlas], so it cannot
+  /// share a batch with the kinds above, which come from the sprite sheet.
+  static const int _asImage = 4;
 
   static int _kindOf(Particle p) {
     if (p is CircularParticle) {
@@ -117,19 +148,30 @@ class ParticlePainter extends CustomPainter {
     if (p is RectangularParticle) {
       return p.isSpriteBatchable ? _asBox : _individually;
     }
+    if (p is TextParticle) {
+      return p.isSpriteBatchable ? _asImage : _individually;
+    }
+    if (p is ImageParticle) {
+      return p.isSpriteBatchable ? _asImage : _individually;
+    }
     return _individually;
   }
 
   /// Paints [list] in order. Long runs of plain circles, rectangles and
-  /// confetti go to the canvas as one batch of sprites; everything else
-  /// paints itself.
+  /// confetti go to the canvas as one batch of sprites, long runs of
+  /// images and text as one batch of quads; everything else paints itself.
   ///
   /// For a [burst] pool, expired particles are skipped and each particle's
   /// trail is drawn here too (the main list's trails were drawn earlier).
+  ///
+  /// [owner] is what the list belongs to for as long as it is drawn — the
+  /// engine's own list, or a burst emitter (whose list can be a new object
+  /// every frame): the image atlas is kept with it.
   void _paintParticles(
     Canvas canvas,
     List<Particle> list,
-    Size size, {
+    Size size,
+    Object owner, {
     required bool burst,
   }) {
     const legacySize = Size.zero;
@@ -143,7 +185,8 @@ class ParticlePainter extends CustomPainter {
         i++;
         continue;
       }
-      if (!batching || _kindOf(p) == _individually) {
+      final int first = batching ? _kindOf(p) : _individually;
+      if (first == _individually) {
         if (burst && p.trailEnabled && p.trailCount > 1) {
           _paintTrail(canvas, p, size);
         }
@@ -152,152 +195,218 @@ class ParticlePainter extends CustomPainter {
         continue;
       }
 
-      // The run of batchable particles starting here.
+      // Does a run long enough to batch start here? Looking that far ahead
+      // (and no further: a second pass over tens of thousands of particles
+      // costs as much as drawing them) settles it.
+      final bool images = first == _asImage;
       int end = i;
       int live = 0;
       bool onlyCircles = true;
-      while (end < count) {
+      while (end < count && live < spriteThreshold) {
         final q = list[end];
         if (burst && q.isExpired) {
           end++;
           continue;
         }
         final kind = _kindOf(q);
-        if (kind == _individually) break;
+        if (kind == _individually || (kind == _asImage) != images) break;
         if (kind != _asCircle) onlyCircles = false;
         end++;
         live++;
       }
 
-      if (burst) {
-        for (int k = i; k < end; k++) {
-          final q = list[k];
-          if (!q.isExpired && q.trailEnabled && q.trailCount > 1) {
-            _paintTrail(canvas, q, size);
+      if (live < spriteThreshold) {
+        // Too short a run: one by one, as it always was.
+        if (burst) {
+          for (int k = i; k < end; k++) {
+            final q = list[k];
+            if (!q.isExpired && q.trailEnabled && q.trailCount > 1) {
+              _paintTrail(canvas, q, size);
+            }
           }
         }
-      }
-      if (live < spriteThreshold) {
         for (int k = i; k < end; k++) {
           final q = list[k];
           if (burst && q.isExpired) continue;
           q.paint(canvas, legacySize);
         }
-      } else if (onlyCircles) {
-        _paintCircleRun(canvas, list, i, end, burst: burst);
+        i = end;
+      } else if (images) {
+        i = _paintImageRun(canvas, list, i, size, owner, burst: burst);
       } else {
-        _paintQuadRun(canvas, list, i, end, burst: burst);
-      }
-      i = end;
-    }
-  }
-
-  /// Draws `list[from..to)` — all batchable circles — from the sprite
-  /// sheet.
-  void _paintCircleRun(
-    Canvas canvas,
-    List<Particle> list,
-    int from,
-    int to, {
-    required bool burst,
-  }) {
-    final sheet = SpriteSheet.instance;
-    final sprites = _sprites..blendMode = blendMode;
-    final double ratio = devicePixelRatio;
-    // Bigger than the biggest sprite: draw it the ordinary way, in order.
-    final double maxRadius = SpriteSheet.maxDiscRadius / ratio;
-    for (int k = from; k < to; k++) {
-      final p = list[k] as CircularParticle;
-      if (burst && p.isExpired) continue;
-      final double scale = p.currentScale.abs();
-      if (p.currentOpacity <= 0 || scale == 0) continue;
-      final double radius = p.radius * scale;
-      if (radius > maxRadius) {
-        sprites.flush(canvas, sheet);
-        p.paint(canvas, Size.zero);
-        continue;
-      }
-      final position = p.position;
-      final int argb = p.paintArgb;
-      final double sigma = p.glowSigma;
-      if (p.isSoft) {
-        // A soft particle is its blur and nothing else.
-        sprites.addGlow(
-            sheet, position.dx, position.dy, radius, sigma * scale, argb);
-        continue;
-      }
-      if (sigma > 0) {
-        sprites.addGlow(
-          sheet,
-          position.dx,
-          position.dy,
-          radius * 1.8,
-          sigma * scale,
-          argb,
+        i = _paintSpriteRun(
+          canvas,
+          list,
+          i,
+          size,
+          burst: burst,
+          asQuads: !onlyCircles,
         );
       }
-      sprites.addDisc(sheet, position.dx, position.dy, radius, argb, ratio);
     }
-    sprites.flush(canvas, sheet);
   }
 
   static final QuadBatch _quads = QuadBatch();
 
-  /// Draws `list[from..to)` — batchable circles, rectangles and confetti,
-  /// in any mix — as textured quads.
-  void _paintQuadRun(
+  /// Draws the run of batchable circles, rectangles and confetti that
+  /// starts at `list[from]` from the sprite sheet, and returns where it
+  /// ends: the index of the first particle that is not one of them.
+  ///
+  /// Circles are stamped with `drawRawAtlas`. From the first rectangle or
+  /// piece of confetti on — from the start, if [asQuads] — everything is a
+  /// textured quad instead: those can be any width, height and angle.
+  int _paintSpriteRun(
     Canvas canvas,
     List<Particle> list,
     int from,
-    int to, {
+    Size size, {
     required bool burst,
+    required bool asQuads,
   }) {
     final sheet = SpriteSheet.instance;
+    final sprites = _sprites..blendMode = blendMode;
     final quads = _quads..blendMode = blendMode;
     final double ratio = devicePixelRatio;
+    // Bigger than the biggest sprite: drawn the ordinary way, in order.
     final double maxRadius = SpriteSheet.maxDiscRadius / ratio;
     final double maxSide = SpriteSheet.maxBoxSide / ratio;
-    for (int k = from; k < to; k++) {
+    final bool culling = _culling;
+    final double right = _right, bottom = _bottom;
+    // A disc sprite reaches this far past the disc it shows (its soft
+    // edge and its transparent border, at most three sheet pixels).
+    final double discMargin = ratio >= 1 ? 3 : 3 / ratio;
+    bool quadding = asQuads;
+    final int count = list.length;
+
+    // Plain discs — the bulk of most scenes, tens of thousands in a big
+    // one — are written straight into the sprite batch's buffers: a call
+    // per particle would cost as much as the rest of this loop. There is
+    // always room for a disc for everything that is left of the list.
+    sprites.reserve(count - from);
+    var transforms = sprites.transforms;
+    var rects = sprites.rects;
+    var colors = sprites.colors;
+    final discRects = sheet.discRects;
+    final discHalf = sheet.discHalf;
+    final discScale = SpriteSheet.discScale;
+    int n = sprites.length;
+
+    int k = from;
+    for (; k < count; k++) {
       final p = list[k];
       if (burst && p.isExpired) continue;
-      final double scale = p.currentScale.abs();
-      if (p.currentOpacity <= 0 || scale == 0) continue;
-      if (quads.isFull) quads.flush(canvas, sheet);
-      final position = p.position;
 
       if (p is CircularParticle) {
+        if (!p.isSpriteBatchable) break;
+        if (burst && p.trailEnabled && p.trailCount > 1) {
+          _paintTrail(canvas, p, size);
+        }
+        final double scale = p.currentScale.abs();
+        if (p.currentOpacity <= 0 || scale == 0) continue;
         final double radius = p.radius * scale;
         if (radius > maxRadius) {
+          sprites
+            ..length = n
+            ..flush(canvas, sheet);
+          n = 0;
           quads.flush(canvas, sheet);
           p.paint(canvas, Size.zero);
           continue;
         }
+        final position = p.position;
+        final double x = position.dx, y = position.dy;
+        final double sigma = p.glowSigma * scale;
+        if (culling) {
+          // No less than what the sprites cover: see SpriteSheet for the
+          // size of a halo (its disc is 1.8 radii, its blur is cut off
+          // after three sigmas, and the sprite adds a border).
+          final double reach = sigma > 0
+              ? radius * 3.7 + sigma * 3.3 + discMargin
+              : radius + discMargin;
+          if (x + reach < 0 ||
+              x - reach > right ||
+              y + reach < 0 ||
+              y - reach > bottom) {
+            continue;
+          }
+        }
         final int argb = p.paintArgb;
-        final double sigma = p.glowSigma;
-        if (p.isSoft) {
-          quads.addGlow(
-              sheet, position.dx, position.dy, radius, sigma * scale, argb);
+        if (quadding) {
+          if (quads.isFull) quads.flush(canvas, sheet);
+          if (p.isSoft) {
+            quads.addGlow(sheet, x, y, radius, sigma, argb);
+            continue;
+          }
+          if (sigma > 0) quads.addGlow(sheet, x, y, radius * 1.8, sigma, argb);
+          quads.addDisc(sheet, x, y, radius, argb, ratio);
           continue;
         }
-        if (sigma > 0) {
-          quads.addGlow(sheet, position.dx, position.dy, radius * 1.8,
-              sigma * scale, argb);
+        if (sigma > 0 || p.isSoft) {
+          // A halo is one sprite more than was counted on.
+          sprites
+            ..length = n
+            ..reserve(count - k + 1);
+          transforms = sprites.transforms;
+          rects = sprites.rects;
+          colors = sprites.colors;
+          if (p.isSoft) {
+            // A soft particle is its blur and nothing else.
+            sprites.addGlow(sheet, x, y, radius, sigma, argb);
+            n++;
+            continue;
+          }
+          sprites.addGlow(sheet, x, y, radius * 1.8, sigma, argb);
+          n++;
         }
-        quads.addDisc(sheet, position.dx, position.dy, radius, argb, ratio);
+        // SpriteBatch.addDisc, written out.
+        final int level = SpriteSheet.discLevelFor(radius * ratio);
+        final double half = radius * discHalf[level];
+        final int source = level << 2, at = n << 2;
+        rects[at] = discRects[source];
+        rects[at + 1] = discRects[source + 1];
+        rects[at + 2] = discRects[source + 2];
+        rects[at + 3] = discRects[source + 3];
+        transforms[at] = radius * discScale[level];
+        transforms[at + 1] = 0;
+        transforms[at + 2] = x - half;
+        transforms[at + 3] = y - half;
+        colors[n] = argb;
+        n++;
         continue;
       }
 
       double width, height;
-      int argb = p.paintArgb;
       bool rounded = false;
+      bool back = false;
+      if (p is ConfettiParticle) {
+        if (!p.isSpriteBatchable) break;
+      } else if (p is RectangularParticle) {
+        if (!p.isSpriteBatchable) break;
+      } else {
+        break;
+      }
+      if (!quadding) {
+        // What came before stays what it is; from here on, quads.
+        sprites
+          ..length = n
+          ..flush(canvas, sheet);
+        n = 0;
+        quadding = true;
+      }
+      if (burst && p.trailEnabled && p.trailCount > 1) {
+        _paintTrail(canvas, p, size);
+      }
+      final double scale = p.currentScale.abs();
+      if (p.currentOpacity <= 0 || scale == 0) continue;
       if (p is ConfettiParticle) {
         // The same picture ConfettiParticle.drawParticle paints: squashed
         // by the flip, a touch darker when it shows its back.
         final double flip = p.flip;
+        final double shown = p.height * flip.abs();
+        if (shown < 0.3) continue;
         width = p.width * scale;
-        height = p.height * flip.abs() * scale;
-        if (p.height * flip.abs() < 0.3) continue;
-        if (flip < 0) argb = _darkened(argb);
+        height = shown * scale;
+        back = flip < 0;
         rounded = p.cornerRadius > 0;
       } else {
         final box = p as RectangularParticle;
@@ -309,21 +418,219 @@ class ParticlePainter extends CustomPainter {
         p.paint(canvas, Size.zero);
         continue;
       }
+      final position = p.position;
+      final double x = position.dx, y = position.dy;
+      if (culling) {
+        // However it is turned, the quad (the box and the border of its
+        // sprite, a quarter of the box at most) stays within this.
+        final double reach = (width.abs() + height) * 0.625;
+        if (x + reach < 0 ||
+            x - reach > right ||
+            y + reach < 0 ||
+            y - reach > bottom) {
+          continue;
+        }
+      }
+      if (quads.isFull) quads.flush(canvas, sheet);
+      final int argb = p.paintArgb;
       final double angle = p.rotation;
       quads.addBox(
         sheet,
-        position.dx,
-        position.dy,
+        x,
+        y,
         width,
         height,
         angle == 0 ? 1 : math.cos(angle),
         angle == 0 ? 0 : math.sin(angle),
-        argb,
+        back ? _darkened(argb) : argb,
         ratio,
         rounded: rounded,
       );
     }
+    sprites
+      ..length = n
+      ..flush(canvas, sheet);
     quads.flush(canvas, sheet);
+    return k;
+  }
+
+  /// A stretch of an image run that has to go to the canvas on its own
+  /// (because the particle after it cannot join the batch) is drawn one by
+  /// one when it is shorter than this: a draw call of its own costs more
+  /// than a few particles do.
+  static const int _smallestImageBatch = 8;
+
+  /// Puts `list[from..to)` — batchable images and text that are waiting in
+  /// [_quads] — on the canvas: as one batch from [atlas], or one by one
+  /// when they are only a few.
+  void _flushImages(
+    Canvas canvas,
+    List<Particle> list,
+    int from,
+    int to,
+    ImageAtlas atlas, {
+    required bool smooth,
+    required bool burst,
+  }) {
+    final quads = _quads;
+    if (quads.length == 0) return;
+    if (quads.length >= _smallestImageBatch) {
+      quads.flushWith(canvas, atlas.paint(smooth: smooth));
+      return;
+    }
+    quads.clear();
+    for (int k = from; k < to; k++) {
+      final p = list[k];
+      if (burst && p.isExpired) continue;
+      p.paint(canvas, Size.zero);
+    }
+  }
+
+  /// Draws the run of batchable images and text that starts at
+  /// `list[from]` — any mix of them — as quads cut from the [ImageAtlas]
+  /// of [owner], and returns where the run ends.
+  int _paintImageRun(
+    Canvas canvas,
+    List<Particle> list,
+    int from,
+    Size size,
+    Object owner, {
+    required bool burst,
+  }) {
+    final atlas = ImageAtlas.of(owner)..stamp = _paintStamp;
+    final quads = _quads..blendMode = blendMode;
+    final bool culling = _culling;
+    final double right = _right, bottom = _bottom;
+    int layout = atlas.layout;
+    // Whether what is waiting in the batch is filtered (FilterQuality.low)
+    // or drawn as hard pixels (FilterQuality.none).
+    bool smooth = true;
+    // The first particle that is not on the canvas yet, and the last one
+    // whose trail is.
+    int pending = from;
+    int trailed = from - 1;
+    final int count = list.length;
+    int k = from;
+    while (k < count) {
+      final p = list[k];
+      if (burst && p.isExpired) {
+        k++;
+        continue;
+      }
+      final bool text = p is TextParticle;
+      if (text) {
+        if (!p.isSpriteBatchable) break;
+      } else if (p is ImageParticle) {
+        if (!p.isSpriteBatchable) break;
+      } else {
+        break;
+      }
+      if (burst && k > trailed) {
+        trailed = k;
+        if (p.trailEnabled && p.trailCount > 1) _paintTrail(canvas, p, size);
+      }
+      // Signed: a negative scale turns the picture upside down, as
+      // Canvas.scale does.
+      final double scale = p.currentScale;
+      if (p.currentOpacity <= 0 || scale == 0) {
+        k++;
+        continue;
+      }
+
+      final position = p.position;
+      final double x = position.dx, y = position.dy;
+      final ui.Image image;
+      double width, height, alpha;
+      bool filtered = true;
+      if (text) {
+        image = p.glyphImage;
+        width = p.glyphWidth;
+        height = p.glyphHeight;
+        // The picture carries the text's own color; only the particle's
+        // opacity is applied.
+        final double opacity = p.currentOpacity;
+        alpha = opacity >= 1 ? 1 : opacity;
+      } else {
+        final picture = p as ImageParticle;
+        image = picture.particleImage;
+        width = picture.width;
+        height = picture.height;
+        alpha = picture.paintAlpha;
+        filtered = picture.filterQuality != FilterQuality.none;
+      }
+      width *= scale;
+      height *= scale;
+      if (culling) {
+        // However it is turned, the quad (the picture and the atlas's
+        // border around it, which triples a one-pixel image) stays within
+        // this.
+        final double reach = (width.abs() + height.abs()) * 1.5;
+        if (x + reach < 0 ||
+            x - reach > right ||
+            y + reach < 0 ||
+            y - reach > bottom) {
+          k++;
+          continue;
+        }
+      }
+
+      final int cell = atlas.cellOf(image);
+      if (atlas.layout != layout) {
+        // Making room for this image moved the others: what is waiting in
+        // the batch points at their old places. Take it from the first
+        // particle that has not been drawn.
+        layout = atlas.layout;
+        quads.clear();
+        k = pending;
+        continue;
+      }
+      // An image whose outermost pixels are transparent looks the same
+      // from the atlas, with its transparent border, as on its own. One
+      // that is opaque up to its edge would not: drawImageRect gives it an
+      // anti-aliased edge, the atlas a filtered (or, unfiltered, a jagged)
+      // one. Text always has a margin.
+      if (cell < 0 || !(text || atlas.hasClearEdge(cell))) {
+        // Not in the atlas (too big, or no room), or not the same picture
+        // from it: the ordinary way, in order.
+        _flushImages(canvas, list, pending, k, atlas,
+            smooth: smooth, burst: burst);
+        p.paint(canvas, Size.zero);
+        k++;
+        pending = k;
+        continue;
+      }
+      if (quads.length > 0 && (filtered != smooth || quads.isFull)) {
+        _flushImages(canvas, list, pending, k, atlas,
+            smooth: smooth, burst: burst);
+        pending = k;
+      }
+      smooth = filtered;
+
+      // The quad shows the image and its transparent border: a pixel more
+      // on every side.
+      final sizes = atlas.sizes;
+      final double pixelsWide = sizes[cell * 2];
+      final double pixelsHigh = sizes[cell * 2 + 1];
+      final double angle = p.rotation;
+      quads.addQuad(
+        atlas.rects,
+        cell * 4,
+        x,
+        y,
+        width / 2 * (pixelsWide + 2 * ImageAtlas.border) / pixelsWide,
+        height / 2 * (pixelsHigh + 2 * ImageAtlas.border) / pixelsHigh,
+        angle == 0 ? 1 : math.cos(angle),
+        angle == 0 ? 0 : math.sin(angle),
+        ((alpha <= 0
+                    ? 0
+                    : (alpha >= 1 ? 255 : (alpha * 255.0 + 0.5).toInt())) <<
+                24) |
+            0x00FFFFFF,
+      );
+      k++;
+    }
+    _flushImages(canvas, list, pending, k, atlas, smooth: smooth, burst: burst);
+    return k;
   }
 
   /// [argb] with its color channels at 78%: the back of a piece of paper.
@@ -344,10 +651,29 @@ class ParticlePainter extends CustomPainter {
   static final Int32List _bucketStart = Int32List(_fadeSteps + 1);
   static Float32List _segments = Float32List(0);
 
+  static final LineBatch _lineQuads = LineBatch();
+
+  /// How many lines the most recent paint handed to the batch of quads
+  /// (a `drawVertices` call cannot be read back); `0` when it drew them
+  /// another way.
+  @visibleForTesting
+  static int debugBatchedLineCount = 0;
+
+  /// How many of those lines the most recent paint drew: all but the ones
+  /// without length and, on a [clipped] canvas, the ones outside it.
+  @visibleForTesting
+  static int debugDrawnLineQuads = 0;
+
   void _paintLines(Canvas canvas, int count, Size size) {
+    debugBatchedLineCount = 0;
+    debugDrawnLineQuads = 0;
     if (count == 0) return;
     if (count >= _batchThreshold) {
       final style = lines[0].style;
+      if (batched && batchingEnabled) {
+        _paintLineQuads(canvas, count, style);
+        return;
+      }
       // Lines can be batched when they all share one color: either the
       // style names it, or every line borrows the same particle color.
       Color? shared = style.color;
@@ -368,6 +694,107 @@ class ParticlePainter extends CustomPainter {
     for (int i = 0; i < count; i++) {
       lines[i].paint(canvas, size);
     }
+  }
+
+  /// Draws [count] lines as thin quads in one draw call, each with its own
+  /// color and its own, exact fade.
+  void _paintLineQuads(Canvas canvas, int count, ConnectionStyle style) {
+    final sheet = SpriteSheet.instance;
+    final batch = _lineQuads
+      ..blendMode = blendMode
+      ..begin(sheet, style.strokeWidth, devicePixelRatio)
+      ..reserve(count);
+    final bool fade = style.distanceFade;
+    final double perDistance = 1 / style.maxDistance;
+    final double coverage = batch.coverage;
+    final Color? fixed = style.color;
+    // What every line shares when the style names a color; otherwise the
+    // origin's color, never more opaque than the fainter end (what
+    // ParticleLine.endpointColor is).
+    int rgb = fixed == null ? 0 : fixed.toARGB32() & 0x00FFFFFF;
+    final double fixedAlpha = fixed == null ? 0 : fixed.a;
+    Particle? colored;
+    double originAlpha = 0;
+
+    // This loop runs once per line, tens of thousands of times a frame:
+    // it writes straight into the batch's buffers (see
+    // LineBatch.positions for the layout).
+    final lines = this.lines;
+    final positions = batch.positions;
+    final colors = batch.colors;
+    final double halfWidth = batch.halfWidth;
+    final bool culling = _culling;
+    final double left = -halfWidth;
+    final double right = _right + halfWidth, bottom = _bottom + halfWidth;
+    int n = 0;
+    for (int i = 0; i < count; i++) {
+      final line = lines[i];
+      final origin = line.origin, destination = line.destination;
+      final from = origin.position, to = destination.position;
+      final double ax = from.dx, ay = from.dy, zx = to.dx, zy = to.dy;
+      final double dx = zx - ax, dy = zy - ay;
+      final double lengthSquared = dx * dx + dy * dy;
+      // Two particles on one spot: a stroke without caps has nothing to
+      // show there either. Nor is there a line to or from a position that
+      // is not a number, and one such corner would void the whole batch.
+      if (!(lengthSquared > 0 && lengthSquared < double.infinity)) continue;
+      if (culling &&
+          ((ax < left && zx < left) ||
+              (ax > right && zx > right) ||
+              (ay < left && zy < left) ||
+              (ay > bottom && zy > bottom))) {
+        // Both ends past the same edge, by more than the stroke is wide.
+        continue;
+      }
+
+      double alpha;
+      if (fixed != null) {
+        alpha = fixedAlpha;
+      } else {
+        // Lines arrive grouped by particle, so the origin rarely changes.
+        if (!identical(origin, colored)) {
+          colored = origin;
+          rgb = origin.paintArgb & 0x00FFFFFF;
+          originAlpha = origin.paintAlpha;
+        }
+        alpha = originAlpha;
+        final double other = destination.paintAlpha;
+        if (other < alpha) alpha = other;
+      }
+      if (fade) {
+        final double f = 1 - line.length * perDistance;
+        alpha = f > 0 ? (f < 1 ? alpha * f : alpha) : 0;
+      }
+      alpha *= coverage;
+      final int argb = ((alpha <= 0
+                  ? 0
+                  : (alpha >= 1 ? 255 : (alpha * 255.0 + 0.5).toInt())) <<
+              24) |
+          rgb;
+
+      final double scale = halfWidth / math.sqrt(lengthSquared);
+      final double nx = -dy * scale, ny = dx * scale;
+      final int at = n << 3;
+      positions[at] = ax + nx;
+      positions[at + 1] = ay + ny;
+      positions[at + 2] = zx + nx;
+      positions[at + 3] = zy + ny;
+      positions[at + 4] = zx - nx;
+      positions[at + 5] = zy - ny;
+      positions[at + 6] = ax - nx;
+      positions[at + 7] = ay - ny;
+      final int c = n << 2;
+      colors[c] = argb;
+      colors[c + 1] = argb;
+      colors[c + 2] = argb;
+      colors[c + 3] = argb;
+      n++;
+    }
+    batch
+      ..length = n
+      ..flush(canvas, sheet);
+    debugBatchedLineCount = count;
+    debugDrawnLineQuads = n;
   }
 
   /// Draws [count] same-colored lines in at most [_fadeSteps] draw calls

@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:particles_flutter/particles_flutter.dart';
@@ -184,6 +185,73 @@ Scenario _confetti(int count) => Scenario(
       build: () => _ConfettiLoop(count),
     );
 
+/// Three small pictures drawn once — a star, a leaf and a snowflake — for
+/// the image scene to share, as an app would share its decoded assets.
+List<ui.Image>? _sprites;
+List<ui.Image> _spriteImages() => _sprites ??= [
+      for (var kind = 0; kind < 3; kind++)
+        () {
+          final recorder = ui.PictureRecorder();
+          final canvas = Canvas(recorder)..translate(32, 32);
+          switch (kind) {
+            case 0:
+              canvas.drawPath(
+                ParticlePaths.star(radius: 26),
+                Paint()..color = const Color(0xFFFFD54F),
+              );
+            case 1:
+              canvas.drawOval(
+                Rect.fromCenter(center: Offset.zero, width: 26, height: 52),
+                Paint()..color = const Color(0xFF81C784),
+              );
+            default:
+              final stroke = Paint()
+                ..color = const Color(0xFFE3F2FD)
+                ..strokeWidth = 4
+                ..strokeCap = StrokeCap.round;
+              for (var arm = 0; arm < 3; arm++) {
+                final a = arm * pi / 3;
+                canvas.drawLine(Offset(cos(a), sin(a)) * 26,
+                    Offset(cos(a), sin(a)) * -26, stroke);
+              }
+          }
+          final picture = recorder.endRecording();
+          final image = picture.toImageSync(64, 64);
+          picture.dispose();
+          return image;
+        }(),
+    ];
+
+Scenario _images(int count) => Scenario(
+      package: _package,
+      scene: 'images',
+      count: count,
+      note: 'three 64 px images, turning and drifting',
+      build: () {
+        final rng = Random(6);
+        final images = _spriteImages();
+        return Particles(
+          batched: _batched,
+          boundType: BoundType.wrapAround,
+          particles: List.generate(count, (i) {
+            final size = 12 + rng.nextDouble() * 16;
+            return ImageParticle(
+              particleImage: images[rng.nextInt(images.length)],
+              width: size,
+              height: size,
+              color:
+                  Color.fromRGBO(255, 255, 255, 0.5 + rng.nextDouble() * 0.5),
+              velocity: Offset(
+                (rng.nextDouble() - 0.5) * 60,
+                (rng.nextDouble() - 0.5) * 60,
+              ),
+              rotationSpeed: (rng.nextDouble() - 0.5) * 3,
+            );
+          }),
+        );
+      },
+    );
+
 Scenario _preset(String scene, int count, Widget Function() build) =>
     Scenario(package: _package, scene: scene, count: count, build: build);
 
@@ -202,4 +270,5 @@ final particlesFlutterScenarios = <Scenario>[
         emojis: ['❤️', '🎉', '✨', '🔥'], count: 300, seed: 1),
   ),
   _preset('fireworks', 70, () => const ParticleEffect.fireworks(seed: 1)),
+  for (final n in const [300, 1000]) _images(n),
 ];

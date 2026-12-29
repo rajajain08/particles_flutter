@@ -1,3 +1,49 @@
+## [3.6.0] - 30/12/2026.
+
+Nothing needs changing in code written for 3.5 (or 3.2). The "Changed" section lists what an existing app may notice.
+
+**New effects**
+
+- `ParticleEffect.text`: a word or short line written in particles. They fly in from all over the canvas, settle on the letters and shimmer; the pointer or a finger parts them and they flow back. Change `text` and the same particles rearrange into the new word. `colors` run through the text as a gradient, `fontSize: null` fits the text to the widget, and screen readers are told the text.
+- `ParticleEffect.shape`: the same for an `IconData` or any `ImageProvider` — a logo that assembles itself. An image keeps its own colors, particle by particle; a new icon or image morphs the particles.
+- `ParticleEffect.swarm`: a flock that forms groups, turns together, splits and rejoins, and parts around the pointer.
+- `ParticleEffect.trail`: glints and a glowing line that follow the pointer or finger. It only watches the pointer — taps and scrolling reach what is underneath — and schedules no frames while the pointer rests. Works through `showParticleEffect` too.
+- `ParticleEffect.warp`: stars streaking outward from a point; `speed` goes from drifting dots to hyperspace lines.
+- `ParticleEffect.bokeh`: large, soft, out-of-focus lights that drift and breathe.
+- `ParticleEffect.smoke`: puffs that swell and thin as they climb, from the whole bottom edge or as a plume from `origin`, leaning with `wind`. Normal blending, so it shows on light backgrounds as well as dark.
+- `ParticleEffect.fireworks(rockets:)`: shells are carried up from the bottom edge by a rocket and burst where it burns out. The automatic show uses rockets by default.
+- `ParticleEffect.network(pointerMode:, connectPointer:)`: the pointer can gather or stir the dots instead of pushing them, and be joined to the dots around it by lines (the particles.js "grab" look).
+
+**New in the engine**
+
+- Pointer modes. `ParticleInteraction(mode: PointerMode.attract)` gathers the particles within reach around a finger or the cursor and they follow it; `PointerMode.swirl` sweeps them into orbit; `PointerMode.repel` is the push it always was. `strength` sets the pull, and the forces run on the engine clock: the same at any frame rate, slowed by `timeScale`, still while `paused`.
+- `ParticleInteraction.connectPointer` draws lines from the pointer to the particles near it, styled by `connectionStyle`. `const ParticleInteraction.none(enableHover: true, connectPointer: true)` draws the lines and moves nothing.
+- `Flock`: the boids algorithm for any particle list — `Particles(onTick: flock.update, ...)`. Separation, alignment, cohesion, a perception radius, speed limits, wandering, a point to avoid and wrap-around worlds; neighbours are found through a uniform grid, so 2,000 birds take about a millisecond a frame. Every setting can change while it runs.
+- Springs. Give a particle a `target` and `ParticlePhysics(spring: 40)` pulls it there, critically damped by default (`springDamping` below 1 wobbles first). Assign new targets and the particles morph: this is what `ParticleEffect.text` is built on.
+- `Particles.restitution`: how much speed a particle keeps when it bounces off an edge. Below 1 a scene with gravity comes to rest — bounces get lower, sliding slows, and what has settled stops turning.
+- `Particle.alignToVelocity` keeps a particle turned to face where it is going: rain, comets, arrows, birds.
+- `Particles.onTick(particles, deltaTime)` runs every frame after the particles have moved, for forces and rules of your own.
+- The list given to `Particles` is live, with or without an emitter: add, remove or replace entries while the scene runs. Added particles are scattered like the rest, or released by the emitter in their turn.
+- `BurstEmitter.onParticleExpired` (also on `Emitter.burst`): set off another burst where a particle burns out.
+- `Particles.simulateWhenHidden`. A `Particles` that is not being painted — scrolled out of a list, offstage — now stops simulating; pass `true` to keep it going.
+- Trails are sampled on a clock of their own (64 times a second), so a trail is as long at 120 Hz as at 60 Hz.
+
+**Fixed**
+
+- A recycling `Emitter` placed more than a few pixels outside the canvas never showed a particle: they were recycled before they came into view. A particle is now recycled only when it is outside and not on its way in.
+- A scene that starts `paused` drew no connection lines (this hit `ParticleEffect.network(paused: MediaQuery.disableAnimationsOf(context))`), and a tap that moved particles in a paused scene left the old lines behind.
+- A particle that starts over after its `lifetime` no longer pops into view: it used to begin up to 15 % into its life, skipping the start of a fade-in.
+- A particle recycled at the edge showed the color, size and opacity of its old life for one frame.
+- Burst particles lost the `rotation` their factory gave them (hearts and emoji popped by a controller were all upright).
+- `RadialBurst` with `particleCount: 1` always fired to the right.
+- Confetti `shapes` built inline in `build` are compared by outline, so a rebuild with the same shapes changes nothing and different shapes of the same count are noticed.
+
+**Changed**
+
+- `ParticleEffect.fireworks()` without a controller sends its shells up on rockets, so the first burst comes about half a second later than before. `rockets: false` restores the old show.
+- A `Particles` widget that is not painted stops simulating (see `simulateWhenHidden`).
+- Right after it starts over, a particle's `age` can be slightly negative: it waits that long at its start-of-life look, so that particles created together drift apart in time.
+
 ## [3.5.0] - 30/12/2026.
 
 Code written for 3.2 compiles unchanged. Versions 3.3.0 and 3.4.0 were never published to pub.dev, so this release also carries everything listed under them below; the "Changed" section here collects every difference from 3.2.0 that an existing app may notice.

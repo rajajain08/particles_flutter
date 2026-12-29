@@ -298,15 +298,35 @@ abstract class Particle {
           alpha: _currentColor.a * (_currentOpacity < 0 ? 0 : _currentOpacity));
 
   /// [paintColor] packed as 32-bit ARGB, for the engine's batched drawing.
+  ///
+  /// It is asked for every frame and most particles never change color, so
+  /// the last answer is kept with what it was computed from.
   @internal
   int get paintArgb {
     final c = _currentColor;
     final o = _currentOpacity;
+    if (identical(c, _packedColor) && o == _packedOpacity) return _packed;
     final a = o >= 1.0 ? c.a : (o <= 0 ? 0.0 : c.a * o);
-    return (_channel(a) << 24) |
+    final argb = (_channel(a) << 24) |
         (_channel(c.r) << 16) |
         (_channel(c.g) << 8) |
         _channel(c.b);
+    _packedColor = c;
+    _packedOpacity = o;
+    return _packed = argb;
+  }
+
+  Color? _packedColor;
+  double _packedOpacity = 0;
+  int _packed = 0;
+
+  /// The alpha of [paintColor], from `0.0` to `1.0`, without building the
+  /// color.
+  @internal
+  double get paintAlpha {
+    final o = _currentOpacity;
+    final a = _currentColor.a;
+    return o >= 1.0 ? a : (o <= 0 ? 0.0 : a * o);
   }
 
   static int _channel(double value) =>

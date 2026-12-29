@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/painting.dart';
 import 'package:particles_flutter/src/component/particle/particle.dart';
 
@@ -57,6 +58,11 @@ class TextParticle extends Particle {
   /// The resolved text style.
   final TextStyle style;
 
+  /// Lets go of every cached picture of text; particles still on screen
+  /// have theirs drawn again on the next frame.
+  @internal
+  static void releaseGlyphs() => _Glyph._dropAll();
+
   _Glyph? _glyph;
   int _glyphEpoch = -1;
   double _glyphRatio = 0;
@@ -64,8 +70,9 @@ class TextParticle extends Particle {
   static final Paint _paint =
       Particle.sharedPaint(Paint()..filterQuality = FilterQuality.low);
 
-  @override
-  void drawParticle(Canvas canvas, Size size) {
+  /// The picture of this particle's text for the current pixel ratio and
+  /// fonts.
+  _Glyph _currentGlyph() {
     final ratio = _Glyph.pixelRatio;
     var glyph = _glyph;
     if (glyph == null || _glyphEpoch != _Glyph.epoch || _glyphRatio != ratio) {
@@ -73,6 +80,32 @@ class TextParticle extends Particle {
       _glyphEpoch = _Glyph.epoch;
       _glyphRatio = ratio;
     }
+    return glyph;
+  }
+
+  /// Whether the engine may draw this particle as a quad in a batch instead
+  /// of calling [paint]: only the plain class, not a subclass.
+  @internal
+  late final bool isSpriteBatchable = runtimeType == TextParticle;
+
+  /// The image [drawParticle] draws: the text, rendered once and shared.
+  /// Asking for it brings [glyphWidth] and [glyphHeight] up to date.
+  @internal
+  ui.Image get glyphImage => _currentGlyph().image;
+
+  /// Width the [glyphImage] is drawn at, in logical pixels, centered on
+  /// the particle. Read [glyphImage] first.
+  @internal
+  double get glyphWidth => _glyph!.box.width;
+
+  /// Height the [glyphImage] is drawn at, in logical pixels. Read
+  /// [glyphImage] first.
+  @internal
+  double get glyphHeight => _glyph!.box.height;
+
+  @override
+  void drawParticle(Canvas canvas, Size size) {
+    final glyph = _currentGlyph();
     // The image already carries the style's own color and alpha; only the
     // lifetime opacity is applied here, as the paint's alpha. (Glyphs,
     // emoji in particular, cannot be tinted by a paint.)

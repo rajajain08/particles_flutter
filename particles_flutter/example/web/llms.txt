@@ -2,7 +2,7 @@
 
 > particles_flutter is a Flutter package (pub.dev) for particle effects: one-line confetti, snow, rain, fireworks, fire, smoke, floating hearts, sparkles, petals, starfield, shooting stars, warp speed, bokeh, fireflies, bubbles, embers, particle-network, flocking swarm, text and logos made of particles, cursor trail, emoji and image effects, plus a customisable particle engine with shapes, lifetime animation, physics, springs, flocking, emitters, bursts and pointer interaction (repel, attract, swirl). Pure Dart/Flutter, no other dependencies, all platforms including web. BSD-2-Clause.
 
-Install with `flutter pub add particles_flutter` and import `package:particles_flutter/particles_flutter.dart`. Requires Flutter 3.27+ (Dart 3.6+). Current version: 3.5.0.
+Install with `flutter pub add particles_flutter` and import `package:particles_flutter/particles_flutter.dart`. Requires Flutter 3.27+ (Dart 3.6+). Current version: 3.6.0.
 
 The essentials for writing code with it:
 

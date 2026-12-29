@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 // ignore: deprecated_member_use_from_same_package
 import 'package:particles_flutter/engine.dart' show from_lifetime;
 import 'package:particles_flutter/particles_flutter.dart';
+import 'package:particles_flutter/src/painters/particle_painter.dart';
 
 CircularParticle _dot({
   Offset velocity = Offset.zero,
@@ -424,7 +425,9 @@ void main() {
     }
 
     /// Number of line segments the engine draws in one frame, whether they
-    /// go out one `drawLine` at a time or batched through `drawRawPoints`.
+    /// go out one `drawLine` at a time, batched through `drawRawPoints`, or
+    /// as one batch of quads (`drawVertices`, which cannot be read back:
+    /// the painter says how many lines went into it).
     int drawnLines(WidgetTester tester) {
       final paint = tester.widget<CustomPaint>(find.descendant(
         of: find.byType(Particles),
@@ -432,7 +435,7 @@ void main() {
       ));
       final canvas = TestRecordingCanvas();
       paint.painter!.paint(canvas, paint.size);
-      var lines = 0;
+      var lines = ParticlePainter.debugBatchedLineCount;
       for (final call in canvas.invocations) {
         final invocation = call.invocation;
         if (invocation.memberName == #drawLine) {
@@ -450,11 +453,13 @@ void main() {
       List<Particle> particles,
       double maxDistance, {
       Color? lineColor,
+      bool batched = true,
     }) async {
       await tester.pumpWidget(_host(
         Particles(
           key: UniqueKey(),
           particles: particles,
+          batched: batched,
           connectDots: true,
           connectionStyle:
               ConnectionStyle(maxDistance: maxDistance, color: lineColor),
@@ -511,13 +516,19 @@ void main() {
           startPosition: Offset(rng.nextDouble() * 500, rng.nextDouble() * 400),
         ),
       );
+      final canvas = find.descendant(
+        of: find.byType(Particles),
+        matching: find.byType(CustomPaint),
+      );
+      // Every line has its own color in a batch of quads: one draw call.
       await expectLines(tester, particles, 70);
-      // Different colors cannot share a batch: one drawLine per pair.
+      expect(canvas, paintsExactlyCountTimes(#drawLine, 0));
+      expect(canvas, paintsExactlyCountTimes(#drawVertices, 1));
+      // Without batching, different colors cannot share a call: one
+      // drawLine per pair.
+      await expectLines(tester, particles, 70, batched: false);
       expect(
-        find.descendant(
-          of: find.byType(Particles),
-          matching: find.byType(CustomPaint),
-        ),
+        canvas,
         paintsExactlyCountTimes(#drawLine, bruteForcePairs(particles, 70)),
       );
     });
@@ -529,13 +540,22 @@ void main() {
         300,
         (_) => _dot(at: Offset(rng.nextDouble() * 800, rng.nextDouble() * 600)),
       );
-      await expectLines(tester, particles, 90, lineColor: Colors.white24);
       final canvas = find.descendant(
         of: find.byType(Particles),
         matching: find.byType(CustomPaint),
       );
+      // One call for all of them...
+      await expectLines(tester, particles, 90, lineColor: Colors.white24);
+      expect(canvas, paintsExactlyCountTimes(#drawLine, 0));
+      expect(canvas, paintsExactlyCountTimes(#drawRawPoints, 0));
+      expect(canvas, paintsExactlyCountTimes(#drawVertices, 1));
+      // ...and with batching off, one per step of the distance fade, as
+      // before.
+      await expectLines(tester, particles, 90,
+          lineColor: Colors.white24, batched: false);
       expect(canvas, paintsExactlyCountTimes(#drawLine, 0));
       expect(canvas, isNot(paintsExactlyCountTimes(#drawRawPoints, 0)));
+      expect(canvas, paintsExactlyCountTimes(#drawVertices, 0));
     });
 
     testWidgets('grid copes with every particle on one spot', (tester) async {

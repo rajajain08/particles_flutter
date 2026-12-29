@@ -1,6 +1,6 @@
 # particles_flutter — complete reference for language models
 
-particles_flutter is a Flutter package for particle effects. Version 3.5.0. License BSD-2-Clause. No dependencies besides Flutter. Works on iOS, Android, web (JS and WASM), macOS, Windows, Linux.
+particles_flutter is a Flutter package for particle effects. Version 3.6.0. License BSD-2-Clause. No dependencies besides Flutter. Works on iOS, Android, web (JS and WASM), macOS, Windows, Linux.
 
 - pub.dev: https://pub.dev/packages/particles_flutter
 - Source: https://github.com/rajajain08/particles_flutter

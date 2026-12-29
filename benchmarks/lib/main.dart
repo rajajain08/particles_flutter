@@ -10,7 +10,7 @@
 // them. The window must be visible while it runs.
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show Directory, File, exit;
+import 'dart:io' show Directory, File, Platform, exit;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -29,7 +29,43 @@ const _measureMs = int.fromEnvironment('MEASURE_MS', defaultValue: 5000);
 /// the engine rendered it, and prints where (`BENCH_SNAPSHOT <path>`).
 const _snapshot = bool.fromEnvironment('SNAPSHOT');
 
+/// `--dart-define=SNAPSHOT_RATIO=2` saves those pictures at two pixels per
+/// logical pixel (or any other whole number), to look at a scene as a
+/// high-density display shows it. The default is one.
+const _snapshotRatio = int.fromEnvironment('SNAPSHOT_RATIO', defaultValue: 1);
+
+/// `--dart-define=PAINT_COST=true` also times the scene's painter on its
+/// own: how long one call of its `paint` takes on the UI thread, recording
+/// into a throwaway picture (`BENCH_PAINT <id> <microseconds>`). Frame
+/// timings include the simulation and whatever else the machine is doing;
+/// this is the drawing code alone, which is what to look at when changing
+/// a painter.
+const _paintCost = bool.fromEnvironment('PAINT_COST');
+
+/// How many rounds of 40 paints `PAINT_COST` times. Raise it to keep the
+/// painter busy for seconds while a CPU profiler watches.
+const _paintCostRounds =
+    int.fromEnvironment('PAINT_COST_ROUNDS', defaultValue: 9);
+
+/// Scenario ids to run, read from the environment when the app starts:
+/// `BENCH_IDS=particles_flutter/circles/1000,confetti/confetti/500`. Unlike
+/// `ONLY` the ids are matched exactly and need no rebuild, which is what
+/// `tool_run_chunked.py` relies on to launch the same build many times.
+final Set<String>? _ids = kIsWeb
+    ? null
+    : Platform.environment['BENCH_IDS']
+        ?.split(',')
+        .where((id) => id.isNotEmpty)
+        .toSet();
+
 void main() {
+  if (!kIsWeb && Platform.environment['BENCH_LIST'] != null) {
+    // Just say what there is to run.
+    for (final scenario in scenarios) {
+      print('BENCH_ID ${scenario.id}');
+    }
+    exit(0);
+  }
   runApp(const BenchApp());
 }
 
@@ -43,8 +79,9 @@ class BenchApp extends StatefulWidget {
 class _BenchAppState extends State<BenchApp> {
   late final List<Scenario> _queue = [
     for (final scenario in scenarios)
-      if (_only.isEmpty ||
-          _only.split(',').any((prefix) => scenario.id.startsWith(prefix)))
+      if (_ids?.contains(scenario.id) ??
+          (_only.isEmpty ||
+              _only.split(',').any((prefix) => scenario.id.startsWith(prefix))))
         scenario,
   ];
   int _index = -1;
@@ -108,6 +145,7 @@ class _BenchAppState extends State<BenchApp> {
       _report(scenario, timings, seconds);
       break;
     }
+    if (_paintCost) _reportPaintCost(scenario);
     if (_snapshot && !kIsWeb) await _saveSnapshot(scenario);
     setState(() => _stage = null);
     // Let the previous scene's resources go before the next one starts.
@@ -175,11 +213,52 @@ class _BenchAppState extends State<BenchApp> {
         })}');
   }
 
+  /// Times the first custom painter of the scene: the median of several
+  /// rounds, each the mean of many paints.
+  void _reportPaintCost(Scenario scenario) {
+    RenderCustomPaint? found;
+    void visit(Element element) {
+      if (found != null) return;
+      final object = element.renderObject;
+      if (object is RenderCustomPaint && object.painter != null) {
+        found = object;
+        return;
+      }
+      element.visitChildren(visit);
+    }
+
+    _stageKey.currentContext!.visitChildElements(visit);
+    final target = found;
+    if (target == null) {
+      print('BENCH_PAINT ${scenario.id} no painter');
+      return;
+    }
+    final painter = target.painter!;
+    final size = target.size;
+    double round() {
+      const paints = 40;
+      final watch = Stopwatch()..start();
+      for (var i = 0; i < paints; i++) {
+        final recorder = PictureRecorder();
+        painter.paint(Canvas(recorder), size);
+        recorder.endRecording().dispose();
+      }
+      return watch.elapsedMicroseconds / paints;
+    }
+
+    round(); // Warm up.
+    final rounds = [for (var i = 0; i < _paintCostRounds; i++) round()]..sort();
+    print('BENCH_PAINT ${scenario.id} '
+        '${rounds[rounds.length ~/ 2].toStringAsFixed(1)} us '
+        '(best ${rounds.first.toStringAsFixed(1)})');
+  }
+
   Future<void> _saveSnapshot(Scenario scenario) async {
     try {
       final boundary = _stageKey.currentContext!.findRenderObject()!
           as RenderRepaintBoundary;
-      final image = await boundary.toImage();
+      final image =
+          await boundary.toImage(pixelRatio: _snapshotRatio.toDouble());
       final bytes = await image.toByteData(format: ImageByteFormat.png);
       image.dispose();
       final directory = Directory('${Directory.systemTemp.path}/particle_bench')

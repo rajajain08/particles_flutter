@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/painting.dart'
     show ImageConfiguration, ImageProvider, ImageStreamListener;
 import 'package:particles_flutter/src/component/particle/particle.dart';
@@ -142,6 +143,13 @@ class ImageParticle extends Particle {
   /// [FilterQuality.low], smooths it; use [FilterQuality.none] to keep pixel
   /// art crisp.
   final FilterQuality filterQuality;
+
+  /// Whether the engine may draw this particle as a quad in a batch instead
+  /// of calling [paint]: the plain class, sampled the plain way.
+  @internal
+  late final bool isSpriteBatchable = runtimeType == ImageParticle &&
+      (filterQuality == FilterQuality.low ||
+          filterQuality == FilterQuality.none);
 
   static final Paint _imagePaint = Particle.sharedPaint();
 

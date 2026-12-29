@@ -7,6 +7,8 @@ import 'package:particles_flutter/src/component/particle/particle.dart';
 import 'package:particles_flutter/src/component/particle_line.dart';
 import 'package:particles_flutter/src/component/particle_scope.dart';
 import 'package:particles_flutter/src/core/runner.dart';
+import 'package:particles_flutter/src/painters/caches.dart';
+import 'package:particles_flutter/src/painters/image_atlas.dart';
 import 'package:particles_flutter/src/painters/particle_painter.dart';
 import 'package:particles_flutter/src/utils/bound_type.dart';
 import 'package:particles_flutter/src/utils/burst_emitter.dart';
@@ -305,6 +307,12 @@ class Particles extends StatefulWidget {
   /// are drawn in a single batch from a pre-rendered sprite sheet. This is
   /// what lets a scene hold tens of thousands of particles; it is on by
   /// default.
+  ///
+  /// The same goes for 32 or more `ImageParticle`s and `TextParticle`s in
+  /// a row, in any mix: they are drawn in one call from a shared atlas (an
+  /// image joins it once its outermost pixels are known to be transparent,
+  /// as those of a sprite usually are; images larger than 512 px never
+  /// do). And for connection lines, from 24 lines up.
   ///
   /// Batched particles are tinted sprites rather than freshly drawn shapes.
   /// They look the same; set this to `false` if you need pixel-identical
@@ -710,6 +718,7 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
     final width = _explicitWidth, height = _explicitHeight;
     if (width != null && height != null) _layout(Size(width, height));
     PaintingBinding.instance.systemFonts.addListener(_repaint);
+    _CacheWarden.engineStarted();
   }
 
   void _sawPaint() {
@@ -1098,6 +1107,9 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
     PaintingBinding.instance.systemFonts.removeListener(_repaint);
     _runner.stop();
     if (_initialized) widget.burstEmitters.forEach(_detach);
+    // The copies of this scene's images and emoji, packed for batching.
+    ImageAtlas.release(_particles);
+    _CacheWarden.engineStopped();
     _pulse.dispose();
     super.dispose();
   }
@@ -1711,6 +1723,9 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
           burstEmitters: widget.burstEmitters,
           batched: widget.batched,
           blendMode: widget.blendMode,
+          // Clipped to the canvas, what lies wholly outside it is never
+          // seen and need not be drawn. (Unclipped, it is seen.)
+          clipped: widget.clipBehavior != Clip.none,
           onPaint: _sawPaint,
           devicePixelRatio: MediaQuery.maybeDevicePixelRatioOf(context) ??
               View.maybeOf(context)?.devicePixelRatio ??
@@ -1741,4 +1756,25 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
             ),
     );
   }
+}
+
+/// Gives back the images shared by every engine — the sprite sheet, the
+/// pictures of text — when the platform runs short of memory. They are
+/// built again when next needed.
+class _CacheWarden with WidgetsBindingObserver {
+  _CacheWarden._();
+
+  static final _CacheWarden _instance = _CacheWarden._();
+  static int _engines = 0;
+
+  static void engineStarted() {
+    if (_engines++ == 0) WidgetsBinding.instance.addObserver(_instance);
+  }
+
+  static void engineStopped() {
+    if (--_engines == 0) WidgetsBinding.instance.removeObserver(_instance);
+  }
+
+  @override
+  void didHaveMemoryPressure() => releaseParticleCaches();
 }

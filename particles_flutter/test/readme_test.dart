@@ -271,6 +271,13 @@ void main() {
       const ParticleEffect.embers(),
       const ParticleEffect.fire(),
       const ParticleEffect.network(),
+      const ParticleEffect.text(text: 'HELLO'),
+      const ParticleEffect.shape(icon: Icons.favorite),
+      const ParticleEffect.swarm(),
+      const ParticleEffect.trail(child: SizedBox.expand()),
+      const ParticleEffect.warp(),
+      const ParticleEffect.bokeh(),
+      const ParticleEffect.smoke(),
       const ParticleEffect.emoji(emojis: ['❤️', '✨'], rising: true),
     ]) {
       await _run(tester, KeyedSubtree(key: UniqueKey(), child: effect),
@@ -427,8 +434,78 @@ void main() {
     expect(airborne, greaterThan(60));
   });
 
+  testWidgets('text and logos made of particles', (tester) async {
+    var word = 'HELLO';
+    late StateSetter rebuild;
+    await _run(
+      tester,
+      StatefulBuilder(builder: (context, setState) {
+        rebuild = setState;
+        return ParticleEffect.text(
+          text: word, // setState a new word: the same particles rearrange
+          colors: const [Color(0xFF7CF7FF), Color(0xFFB69CFF)],
+        );
+      }),
+      seconds: 0.1,
+    );
+    // The outline of the text is read off a picture of it, which takes
+    // real time: in a test, give it some.
+    Future<void> sampled() async {
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 15)));
+        await tester.pump();
+      }
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(microseconds: 33333));
+      }
+    }
+
+    await sampled();
+    final engine = tester.widget<Particles>(find.byType(Particles));
+    final before = engine.particles.length;
+    expect(before, greaterThan(100));
+    rebuild(() => word = 'WORLD');
+    await sampled();
+    expect(tester.takeException(), isNull);
+    // The same engine carried on: nothing restarted.
+    expect(
+        identical(tester.widget<Particles>(find.byType(Particles)).particles,
+            engine.particles),
+        isTrue);
+
+    await _run(tester, const ParticleEffect.shape(icon: Icons.favorite),
+        seconds: 0.5);
+  });
+
+  testWidgets('a trail behind the pointer leaves taps to the page',
+      (tester) async {
+    var taps = 0;
+    await _run(
+      tester,
+      ParticleEffect.trail(
+        child: Center(
+          child: FilledButton(
+              onPressed: () => taps++, child: const Text('Tap me')),
+        ),
+      ),
+      seconds: 0.2,
+    );
+    await tester.tap(find.text('Tap me'));
+    expect(taps, 1);
+    final handle = showParticleEffect(
+      tester.element(find.text('Tap me')),
+      const ParticleEffect.trail(),
+      duration: const Duration(minutes: 1),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Tap me'));
+    expect(taps, 2);
+    handle.dismiss(fade: false);
+    await tester.pump();
+  });
+
   testWidgets('recipe: particles that follow the finger', (tester) async {
-    Offset pointer = Offset.zero;
     final dots = List.generate(
       40,
       (_) => CircularParticle(
@@ -440,44 +517,111 @@ void main() {
     );
     await _run(
       tester,
-      Listener(
-        behavior: HitTestBehavior.opaque, // particles let the pointer through
-        onPointerMove: (event) => pointer = event.localPosition,
-        onPointerHover: (event) => pointer = event.localPosition,
-        child: Particles(
-          boundType: BoundType.wrapAround,
-          particlePhysics: ParticlePhysics(
-            gravityScale: 0,
-            maxSpeed: 320,
-            steering: 0.6, // settle back to their own pace afterwards
-            attractors: [
-              Attractor(
-                position: () => pointer, // read every frame
-                strength: 2400, // negative repels
-                radius: 260,
-              ),
-            ],
-          ),
-          particles: dots,
+      Particles(
+        boundType: BoundType.wrapAround,
+        interaction: const ParticleInteraction(
+          mode: PointerMode.attract, // or PointerMode.swirl
+          enableHover: true, // the mouse cursor too
+          awayRadius: 220, // reach, in pixels
+          strength: 900, // pull, px/s²
+          connectPointer: true, // lines from the pointer to the particles
         ),
+        particles: dots,
       ),
     );
-    // The listener really hears the pointer (it would not without
-    // `behavior: HitTestBehavior.opaque`), and the particles come to it.
-    final gesture = await tester.startGesture(const Offset(300, 200));
-    await gesture.moveTo(const Offset(320, 220));
-    expect(pointer, isNot(Offset.zero));
-    double spread() =>
-        dots
-            .map((p) => (p.position - pointer).distance)
-            .reduce((a, b) => a + b) /
-        dots.length;
-    final before = spread();
-    for (var i = 0; i < 60; i++) {
+    final box = tester.getRect(find.byType(Particles));
+    final pointer = box.center;
+    int near() => dots
+        .where((p) => (p.position + box.topLeft - pointer).distance < 60)
+        .length;
+    final before = near();
+    final gesture = await tester.startGesture(pointer);
+    for (var i = 0; i < 90; i++) {
       await tester.pump(const Duration(microseconds: 33333));
     }
-    expect(spread(), lessThan(before));
+    expect(near(), greaterThan(before));
     await gesture.up();
+    await tester.pump();
+
+    // The scene's own pull: an attractor.
+    const point = Offset(200, 150);
+    await _run(
+      tester,
+      Particles(
+        key: UniqueKey(),
+        particlePhysics: ParticlePhysics(
+          gravityScale: 0,
+          attractors: [
+            Attractor(position: () => point, strength: 2400, radius: 260),
+          ],
+        ),
+        particles: [
+          CircularParticle(
+            radius: 2,
+            color: Colors.white,
+            velocity: Offset.zero,
+            startPosition: const Offset(260, 150),
+          ),
+        ],
+      ),
+      seconds: 0.5,
+    );
+  });
+
+  testWidgets('recipe: a flock', (tester) async {
+    const canvasSize = Size(800, 600);
+    final flock = Flock(worldSize: canvasSize); // set worldSize with wrapAround
+    final birds = [
+      for (var i = 0; i < 200; i++)
+        TriangularParticle(
+          width: 7,
+          height: 11,
+          color: Colors.white,
+          velocity: Offset.fromDirection(rng.nextDouble() * 2 * pi, 100),
+          alignToVelocity: true, // nose first
+        ),
+    ];
+    await _run(
+      tester,
+      Particles(
+        boundType: BoundType.wrapAround,
+        onTick: flock.update, // steers the particles every frame
+        particles: birds,
+      ),
+      seconds: 3,
+    );
+    // They found each other.
+    final neighbours = [
+      for (var i = 0; i < birds.length; i++) flock.neighborCount(i),
+    ].reduce((a, b) => a + b);
+    expect(neighbours / birds.length, greaterThan(1));
+    for (final bird in birds) {
+      expect(bird.currentVelocity.distance, inInclusiveRange(69, 151));
+    }
+  });
+
+  testWidgets('recipe: balls that bounce and come to rest', (tester) async {
+    final balls = [
+      for (var i = 0; i < 12; i++)
+        CircularParticle(
+          radius: 6,
+          color: Colors.white,
+          velocity: Offset(rng.nextDouble() * 200 - 100, 0),
+        ),
+    ];
+    await _run(
+      tester,
+      Particles(
+        boundType: BoundType.bounce,
+        restitution: 0.7, // speed kept on each bounce; 1 bounces for ever
+        particlePhysics: const ParticlePhysics(gravityScale: 900),
+        particles: balls,
+      ),
+      seconds: 20,
+    );
+    for (final ball in balls) {
+      expect(ball.currentVelocity, Offset.zero);
+    }
   });
 
   testWidgets('recipe: text made of particles', (tester) async {
@@ -492,17 +636,28 @@ void main() {
       );
     });
 
+    final targets = ParticleShapeSampler.centered(points, canvasSize);
     final particles = [
-      for (final point in ParticleShapeSampler.centered(points, canvasSize))
+      for (final point in targets)
         CircularParticle(
           radius: 1.4,
           color: Colors.white,
           velocity: Offset.zero,
-          startPosition: point, // stays exactly here
+          target: point, // flies here from wherever it starts, and stays
         ),
     ];
     expect(particles, isNotEmpty);
-    await _run(tester, Particles(particles: particles), seconds: 0.5);
+    await _run(
+      tester,
+      Particles(
+        particlePhysics: const ParticlePhysics(gravityScale: 0, spring: 40),
+        particles: particles,
+      ),
+      seconds: 3,
+    );
+    for (var i = 0; i < particles.length; i++) {
+      expect((particles[i].position - targets[i]).distance, lessThan(1.5));
+    }
   });
 
   testWidgets('recipe: hearts, stars and emoji', (tester) async {

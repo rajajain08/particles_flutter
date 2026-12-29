@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:particles_flutter/src/component/particle/particle.dart';
+import 'package:particles_flutter/src/painters/image_atlas.dart';
 import 'package:particles_flutter/src/utils/burst_pattern.dart';
 import 'package:particles_flutter/src/utils/particle_lifetime.dart';
 import 'package:particles_flutter/src/utils/particle_physics.dart';
@@ -347,6 +348,8 @@ class BurstEmitter {
   void dispose() {
     if (_attachCount > 0) _attachCount--;
     if (_attachCount > 0) return;
+    // The copies of its images and emoji, packed for batching.
+    ImageAtlas.release(this);
     final ctrl = controller;
     if (ctrl != null) {
       ctrl._detach(this);

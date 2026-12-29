@@ -9,6 +9,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:particles_flutter/particles_flutter.dart';
+import 'package:particles_flutter/src/painters/particle_painter.dart';
 
 /// The canvas fills the 800 x 600 test surface, so local and global
 /// positions are the same.
@@ -432,8 +433,44 @@ void main() {
         for (var i = 0; i < 300; i++)
           _dot(Offset(rng.nextDouble() * 800, rng.nextDouble() * 600)),
       ];
+      // Drawn as textured quads the lines cannot be read back, so the
+      // scene is checked twice: with batching off, where every segment
+      // shows, and with it on, where the painter says how many it drew.
+      Widget scene({required bool batched}) => _host(Particles(
+            key: ValueKey(batched),
+            particles: particles,
+            batched: batched,
+            connectDots: true,
+            connectionStyle: const ConnectionStyle(
+              maxDistance: 70,
+              color: Color(0x66FFFFFF),
+            ),
+            interaction: const ParticleInteraction.none(
+              enableHover: true,
+              connectPointer: true,
+            ),
+          ));
+      await tester.pumpWidget(scene(batched: true));
+      await tester.pump(_frame);
+      _painted(tester);
+      final batchedNetwork = ParticlePainter.debugBatchedLineCount;
+      expect(batchedNetwork, greaterThan(200));
+      final hover = await _mouse(tester, const Offset(10, 10));
+      await hover.moveTo(_center);
+      await tester.pump(_frame);
+      final quads = _painted(tester);
+      expect(quads.single, 0, reason: 'one draw call for all of them');
+      expect(quads.batches, 0);
+      final near =
+          particles.where((p) => (p.position - _center).distance < 70).length;
+      expect(near, greaterThan(3));
+      expect(ParticlePainter.debugBatchedLineCount, batchedNetwork + near);
+      await hover.removePointer();
+
       await tester.pumpWidget(_host(Particles(
+        key: const ValueKey(false),
         particles: particles,
+        batched: false,
         connectDots: true,
         connectionStyle: const ConnectionStyle(
           maxDistance: 70,
@@ -531,6 +568,8 @@ void main() {
       await tester.pumpWidget(_host(Particles(
         particles: particles,
         boundType: BoundType.bounce,
+        // One by one, so that each line can be read off the canvas.
+        batched: false,
         connectionStyle: const ConnectionStyle(maxDistance: 60),
         interaction: const ParticleInteraction(
           mode: PointerMode.attract,

@@ -762,7 +762,7 @@ The same scenes built with other particle packages from pub.dev, in the same run
 
 | Package | 20,000 circles | 5,000 snowflakes | 5,000 confetti | 1,000-dot network |
 |---|--:|--:|--:|--:|
-| **particles_flutter** 3.5.0 | **1.9** | 0.8 | 1.0 | **7.5** |
+| **particles_flutter** 3.6.0 | **1.9** | 0.8 | 1.0 | **7.5** |
 | flutter_floating_particles 2.0.0 | 3.3 | 1.0 | **0.9** | 27.0 (38 fps) |
 | particle_field 1.0.0 | 3.0 | | | |
 | simple_snowfall 2.0.0 | | **0.5** | | |
@@ -807,7 +807,7 @@ if (!MediaQuery.disableAnimationsOf(context)) showConfetti(context);
 
 ## Testing
 
-Effects and `Particles` work under `flutter_test` with plain `tester.pump(duration)`; they leave no pending timers. For reproducible goldens pass `seed:` to a `ParticleEffect` or `random: Random(42)` to `Particles`. A single frame advances the simulation by at most 0.1 s, so pump several frames rather than one long one.
+Effects and `Particles` work under `flutter_test` with plain `tester.pump(duration)`; they leave no pending timers. For reproducible goldens pass `seed:` to a `ParticleEffect` or `random: Random(42)` to `Particles`. A single frame advances the simulation by at most 0.1 s, so pump several frames rather than one long one. Effects that decode or sample a picture — `images`, `text`, `shape` — need real time for it: let it pass inside `tester.runAsync` before you look for their particles.
 
 ## FAQ
 

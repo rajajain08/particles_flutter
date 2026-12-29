@@ -21,6 +21,7 @@ SCENES = {
     "fire": "ParticleEffect.fire",
     "emoji": "ParticleEffect.emoji",
     "fireworks": "ParticleEffect.fireworks",
+    "images": "N image particles, three images mixed",
 }
 COMPARED = ["circles", "snow", "confetti", "network"]
 

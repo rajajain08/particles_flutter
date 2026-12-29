@@ -2,8 +2,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-/// White discs and blurred halos, rendered once into a single image, that
-/// [SpriteBatch] tints and stamps on the canvas — thousands per draw call.
+/// White discs, blurred halos, boxes and line profiles, rendered once into
+/// a single image, that [SpriteBatch], [QuadBatch] and [LineBatch] tint and
+/// stamp on the canvas — thousands per draw call.
 ///
 /// Internal to the engine.
 class SpriteSheet {
@@ -13,6 +14,7 @@ class SpriteSheet {
     this._glowRects,
     this._glowExtent,
     this._boxRects,
+    this._lineRects,
   );
 
   /// The sheet shared by every engine. Built on first use.
@@ -44,8 +46,8 @@ class SpriteSheet {
   ]);
 
   /// The biggest on-screen radius (in physical pixels) a disc sprite can
-  /// stand in for without being magnified.
-  static final double maxDiscRadius = _discRadii[discLevels - 1];
+  /// stand in for without being magnified: the radius of the last level.
+  static const double maxDiscRadius = _maxDiscRadius;
 
   /// Transparent border around each disc, so its soft edge survives
   /// filtering and neighbours do not bleed in.
@@ -55,14 +57,41 @@ class SpriteSheet {
   final Float32List _discRects;
 
   /// The smallest disc level whose radius is at least [physicalRadius].
+  ///
+  /// This runs once per disc per frame, so it does not search: the radii
+  /// are powers of √2, which makes their squares powers of two, and the
+  /// level is the number of bits it takes to write the square down.
+  @pragma('vm:prefer-inline')
   static int discLevelFor(double physicalRadius) {
-    final radii = _discRadii;
-    var level = 0;
-    while (level < discLevels - 1 && radii[level] < physicalRadius) {
-      level++;
-    }
-    return level;
+    // `!(x > 1)` is also true for NaN.
+    if (!(physicalRadius > 1)) return 0;
+    if (physicalRadius >= _maxDiscRadius) return discLevels - 1;
+    final level = ((physicalRadius * physicalRadius).ceil() - 1).bitLength;
+    // Squaring rounds: a radius that is exactly a level's own may come out
+    // a level too high.
+    return _discRadii[level - 1] >= physicalRadius ? level - 1 : level;
   }
+
+  static const double _maxDiscRadius = 64;
+
+  /// Source rectangles of the disc levels: left, top, right and bottom of
+  /// each, one level after the other.
+  Float32List get discRects => _discRects;
+
+  /// For each disc level, half the side of its sprite divided by the
+  /// radius of its disc: multiply by an on-screen radius to get the half
+  /// size the sprite has to be drawn at.
+  late final Float64List discHalf = Float64List.fromList([
+    for (var level = 0; level < discLevels; level++)
+      (_discRects[level * 4 + 2] - _discRects[level * 4]) /
+          (2 * _discRadii[level]),
+  ]);
+
+  /// For each disc level, one over the radius of its disc: multiply by an
+  /// on-screen radius to get the scale the sprite has to be drawn at.
+  static final Float64List discScale = Float64List.fromList([
+    for (var level = 0; level < discLevels; level++) 1 / _discRadii[level],
+  ]);
 
   // --- Halos -------------------------------------------------------------
 
@@ -100,6 +129,21 @@ class SpriteSheet {
   /// size.
   final Float64List _glowExtent;
 
+  /// Source rectangles of the halo levels, laid out like [discRects].
+  Float32List get glowRects => _glowRects;
+
+  /// For each halo level, half the side of its sprite in units of its disc
+  /// radius: multiply by an on-screen radius to get the half size the
+  /// sprite has to be drawn at.
+  Float64List get glowExtent => _glowExtent;
+
+  /// For each halo level, one over the radius of the disc inside the
+  /// sprite: multiply by an on-screen radius to get the scale the sprite
+  /// has to be drawn at.
+  static final Float64List glowScale = Float64List.fromList([
+    for (var level = 0; level < glowLevels; level++) 1 / _glowDiscRadius(level),
+  ]);
+
   /// The halo level whose blur ratio is nearest to [ratio].
   static int glowLevelFor(double ratio) {
     if (ratio <= _glowRatios[0]) return 0;
@@ -127,10 +171,50 @@ class SpriteSheet {
   /// the square-cornered boxes, then the round-cornered ones.
   final Float32List _boxRects;
 
-  /// The box level for a rectangle whose longer side is [physicalSide].
+  /// The box level for a rectangle whose longer side is [physicalSide]:
+  /// the smallest square that is at least that big.
+  @pragma('vm:prefer-inline')
   static int boxLevelFor(double physicalSide) {
+    // The sides double from 8 to 128, so the level is a count of bits.
+    // `!(x > 8)` is also true for NaN.
+    if (!(physicalSide > 8)) return 0;
+    if (physicalSide >= 128) return 4;
+    return (physicalSide.ceil() - 1).bitLength - 3;
+  }
+
+  // --- Lines -------------------------------------------------------------
+
+  /// A line is a quad stretched over a *profile*: a strip of the sheet that
+  /// is transparent, half white, white for a while, half white, transparent
+  /// again. Drawn at two sheet pixels per screen pixel that is the coverage
+  /// of an anti-aliased stroke: a flat top with a one-pixel ramp on each
+  /// side.
+  ///
+  /// This is how many sheet pixels the flat top of each profile is long;
+  /// the profile for a line is the one that comes closest to that scale.
+  static const List<int> lineTops = [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 56, //
+    64, 80, 96, 112, 128,
+  ];
+
+  /// Sheet pixels a profile's strip is wide. A line samples it down the
+  /// middle, where a rounding error still lands on the same values.
+  static const double _lineStripWidth = 4;
+
+  /// For each profile: the column to sample, and the rows where it starts
+  /// and ends (the centers of its two transparent ends).
+  final Float32List _lineRects;
+
+  /// The profile for a stroke [physicalWidth] physical pixels wide (at
+  /// least one): the one whose flat top is nearest to `2 × (width − 1)`
+  /// sheet pixels, so its ramps stay about one screen pixel wide.
+  static int lineLevelFor(double physicalWidth) {
+    final tops = lineTops;
+    final wanted = 2 * physicalWidth;
     var level = 0;
-    while (level < boxSides.length - 1 && boxSides[level] < physicalSide) {
+    // The area under a profile is `top + 2` sheet pixels; compare those.
+    while (level < tops.length - 1 &&
+        (tops[level] + 2) * (tops[level + 1] + 2) < wanted * wanted) {
       level++;
     }
     return level;
@@ -146,18 +230,20 @@ class SpriteSheet {
     // Simple shelf packing: fill a row, then start the next one.
     const sheetWidth = 1024.0;
     var x = 0.0, y = 0.0, rowHeight = 0.0;
-    ui.Rect place(double side) {
-      final cell = side.ceilToDouble();
-      if (x + cell > sheetWidth) {
+    ui.Rect placeBox(double width, double height) {
+      final w = width.ceilToDouble(), h = height.ceilToDouble();
+      if (x + w > sheetWidth) {
         x = 0;
         y += rowHeight;
         rowHeight = 0;
       }
-      final rect = ui.Rect.fromLTWH(x, y, cell, cell);
-      x += cell;
-      if (cell > rowHeight) rowHeight = cell;
+      final rect = ui.Rect.fromLTWH(x, y, w, h);
+      x += w;
+      if (h > rowHeight) rowHeight = h;
       return rect;
     }
+
+    ui.Rect place(double side) => placeBox(side, side);
 
     final discRects = Float32List(discLevels * 4);
     for (var level = 0; level < discLevels; level++) {
@@ -205,10 +291,7 @@ class SpriteSheet {
         } else {
           // Corners an eighth of the side: a 1 px radius on an 8 px piece
           // of confetti.
-          canvas.drawRRect(
-            ui.RRect.fromRectXY(box, side / 8, side / 8),
-            white,
-          );
+          canvas.drawRRect(ui.RRect.fromRectXY(box, side / 8, side / 8), white);
         }
         final at = (rounded * levels + level) * 4;
         boxRects
@@ -219,13 +302,49 @@ class SpriteSheet {
       }
     }
 
+    // Line profiles, placed after everything else so that no other sprite
+    // moves. Each is a column: a transparent pixel, a half-white one, the
+    // white top, a half-white one and a transparent one, with one more
+    // transparent pixel of padding at either end.
+    final half = ui.Paint()..color = const ui.Color(0x80FFFFFF);
+    final lineRects = Float32List(lineTops.length * 3);
+    for (var level = 0; level < lineTops.length; level++) {
+      final top = lineTops[level] + 1.0;
+      final rect = placeBox(_lineStripWidth, top + 6);
+      final left = rect.left, right = rect.right;
+      canvas
+        ..drawRect(
+          ui.Rect.fromLTRB(left, rect.top + 2, right, rect.top + 3),
+          half,
+        )
+        ..drawRect(
+          ui.Rect.fromLTRB(left, rect.top + 3, right, rect.top + 3 + top),
+          white,
+        )
+        ..drawRect(
+          ui.Rect.fromLTRB(left, rect.top + 3 + top, right, rect.top + 4 + top),
+          half,
+        );
+      lineRects
+        ..[level * 3] = left + _lineStripWidth / 2
+        ..[level * 3 + 1] = rect.top + 1.5
+        ..[level * 3 + 2] = rect.top + top + 4.5;
+    }
+
     final picture = recorder.endRecording();
     final image = picture.toImageSync(
       sheetWidth.toInt(),
       (y + rowHeight).ceil(),
     );
     picture.dispose();
-    return SpriteSheet._(image, discRects, glowRects, glowExtent, boxRects);
+    return SpriteSheet._(
+      image,
+      discRects,
+      glowRects,
+      glowExtent,
+      boxRects,
+      lineRects,
+    );
   }
 }
 
@@ -237,7 +356,10 @@ class SpriteBatch {
   Float32List _transforms = Float32List(4 * 512);
   Float32List _rects = Float32List(4 * 512);
   Int32List _colors = Int32List(512);
-  int _count = 0;
+
+  /// Number of sprites waiting to be drawn. A loop that writes
+  /// [transforms], [rects] and [colors] itself sets it when it is done.
+  int length = 0;
 
   static final ui.Paint _paint = ui.Paint()
     ..filterQuality = ui.FilterQuality.low;
@@ -245,11 +367,33 @@ class SpriteBatch {
   /// How the batch is blended onto the canvas (not how a sprite is tinted).
   ui.BlendMode blendMode = ui.BlendMode.srcOver;
 
-  /// Number of sprites waiting to be drawn.
-  int get length => _count;
+  /// Four numbers per sprite: its scale, zero (no rotation), and where its
+  /// left and top edge go. This is where [addDisc] and [addGlow] write,
+  /// and where a loop that cannot afford a call per sprite writes
+  /// directly, after it has called [reserve].
+  Float32List get transforms => _transforms;
 
-  void _grow() {
-    final capacity = _colors.length * 2;
+  /// Four numbers per sprite: left, top, right and bottom of its picture
+  /// in the sheet.
+  Float32List get rects => _rects;
+
+  /// One 32-bit ARGB tint per sprite.
+  Int32List get colors => _colors;
+
+  /// Makes room for [sprites] more sprites.
+  void reserve(int sprites) {
+    final needed = length + sprites;
+    if (needed <= _colors.length) return;
+    var capacity = _colors.length;
+    while (capacity < needed) {
+      capacity *= 2;
+    }
+    _resize(capacity);
+  }
+
+  void _grow() => _resize(_colors.length * 2);
+
+  void _resize(int capacity) {
     _transforms = Float32List(4 * capacity)..setAll(0, _transforms);
     _rects = Float32List(4 * capacity)..setAll(0, _rects);
     _colors = Int32List(capacity)..setAll(0, _colors);
@@ -261,28 +405,26 @@ class SpriteBatch {
     double x,
     double y,
     double halfSize,
+    double scale,
     int argb,
   ) {
-    if (_count == _colors.length) _grow();
-    final at = _count * 4;
+    if (length == _colors.length) _grow();
+    final at = length * 4;
     final from = level * 4;
-    final left = source[from], top = source[from + 1];
-    final right = source[from + 2], bottom = source[from + 3];
     final rects = _rects;
-    rects[at] = left;
-    rects[at + 1] = top;
-    rects[at + 2] = right;
-    rects[at + 3] = bottom;
-    // No rotation: scale the sprite so its half side is `halfSize`, and
-    // put its center on (x, y).
-    final scale = 2 * halfSize / (right - left);
+    rects[at] = source[from];
+    rects[at + 1] = source[from + 1];
+    rects[at + 2] = source[from + 2];
+    rects[at + 3] = source[from + 3];
+    // No rotation: the sprite is scaled so that its half side is
+    // `halfSize`, and its center goes on (x, y).
     final transforms = _transforms;
     transforms[at] = scale;
     transforms[at + 1] = 0;
     transforms[at + 2] = x - halfSize;
     transforms[at + 3] = y - halfSize;
-    _colors[_count] = argb;
-    _count++;
+    _colors[length] = argb;
+    length++;
   }
 
   /// Adds a filled disc of [radius] logical pixels at ([x], [y]).
@@ -298,12 +440,16 @@ class SpriteBatch {
     double pixelRatio,
   ) {
     final level = SpriteSheet.discLevelFor(radius * pixelRatio);
-    final spriteRadius = SpriteSheet.discRadius(level);
-    final from = level * 4;
-    final side = sheet._discRects[from + 2] - sheet._discRects[from];
     // The sprite is the disc plus its transparent border.
-    _add(sheet._discRects, level, x, y, radius * side / (2 * spriteRadius),
-        argb);
+    _add(
+      sheet._discRects,
+      level,
+      x,
+      y,
+      radius * sheet.discHalf[level],
+      radius * SpriteSheet.discScale[level],
+      argb,
+    );
   }
 
   /// Adds a halo: a disc of [radius] logical pixels blurred with a Gaussian
@@ -318,14 +464,21 @@ class SpriteBatch {
   ) {
     final level = SpriteSheet.glowLevelFor(sigma / radius);
     _add(
-        sheet._glowRects, level, x, y, radius * sheet._glowExtent[level], argb);
+      sheet._glowRects,
+      level,
+      x,
+      y,
+      radius * sheet._glowExtent[level],
+      radius * SpriteSheet.glowScale[level],
+      argb,
+    );
   }
 
   /// Draws everything added since the last flush.
   void flush(ui.Canvas canvas, SpriteSheet sheet) {
-    final count = _count;
+    final count = length;
     if (count == 0) return;
-    _count = 0;
+    length = 0;
     canvas.drawRawAtlas(
       sheet.image,
       Float32List.sublistView(_transforms, 0, count * 4),
@@ -351,29 +504,10 @@ class QuadBatch {
   Float32List _positions = Float32List(8 * 256);
   Float32List _texture = Float32List(8 * 256);
   Int32List _colors = Int32List(4 * 256);
-  Uint16List _indices = _indexPattern(256);
+  Uint16List _indices = _quadIndices(256);
   int _count = 0;
 
-  /// A 16-bit index reaches 65,536 vertices: this many quads per call.
-  static const int _maxQuads = 16384;
-
-  static Uint16List _indexPattern(int quads) {
-    final indices = Uint16List(6 * quads);
-    for (var q = 0; q < quads; q++) {
-      final v = q * 4, at = q * 6;
-      indices
-        ..[at] = v
-        ..[at + 1] = v + 1
-        ..[at + 2] = v + 2
-        ..[at + 3] = v
-        ..[at + 4] = v + 2
-        ..[at + 5] = v + 3;
-    }
-    return indices;
-  }
-
-  static final ui.Paint _paint = ui.Paint();
-  static ui.Image? _shaderImage;
+  static const int _maxQuads = _maxQuadsPerCall;
 
   /// How the batch is blended onto the canvas (not how a sprite is tinted).
   ui.BlendMode blendMode = ui.BlendMode.srcOver;
@@ -381,17 +515,39 @@ class QuadBatch {
   /// Number of quads waiting to be drawn.
   int get length => _count;
 
-  /// Whether the next quad would not fit in one draw call any more; flush
-  /// first.
-  bool get isFull => _count >= _maxQuads;
+  /// Whether a particle — a halo and a disc at most — might not fit in one
+  /// draw call any more; flush first.
+  bool get isFull => _count >= _maxQuads - 1;
 
   void _grow() {
     final capacity = _colors.length ~/ 4 * 2;
     _positions = Float32List(8 * capacity)..setAll(0, _positions);
     _texture = Float32List(8 * capacity)..setAll(0, _texture);
     _colors = Int32List(4 * capacity)..setAll(0, _colors);
-    _indices = _indexPattern(capacity);
+    _indices = _quadIndices(capacity);
   }
+
+  /// Forgets everything added since the last flush.
+  void clear() => _count = 0;
+
+  /// Adds a quad that shows a region of another image than the sprite
+  /// sheet: `source[from .. from + 3]` is its left, top, right and bottom
+  /// in that image's pixels. The quad is centered on ([x], [y]) with the
+  /// given half extents (a negative one mirrors it) and turned by the angle
+  /// whose cosine and sine are [cosine] and [sine]. Draw it with
+  /// [flushWith].
+  void addQuad(
+    Float32List source,
+    int from,
+    double x,
+    double y,
+    double halfWidth,
+    double halfHeight,
+    double cosine,
+    double sine,
+    int argb,
+  ) =>
+      _add(source, from, x, y, halfWidth, halfHeight, cosine, sine, argb);
 
   /// Adds a quad centered on ([x], [y]) with the given half extents, turned
   /// by the angle whose cosine and sine are [cosine] and [sine], showing
@@ -507,19 +663,15 @@ class QuadBatch {
 
   /// Draws everything added since the last flush.
   void flush(ui.Canvas canvas, SpriteSheet sheet) {
+    if (_count != 0) flushWith(canvas, _sheetPaint(sheet));
+  }
+
+  /// Draws everything added since the last flush with [paint], whose
+  /// shader is the image the texture coordinates refer to.
+  void flushWith(ui.Canvas canvas, ui.Paint paint) {
     final count = _count;
     if (count == 0) return;
     _count = 0;
-    if (!identical(_shaderImage, sheet.image)) {
-      _shaderImage = sheet.image;
-      _paint.shader = ui.ImageShader(
-        sheet.image,
-        ui.TileMode.clamp,
-        ui.TileMode.clamp,
-        _identity,
-        filterQuality: ui.FilterQuality.low,
-      );
-    }
     final vertices = ui.Vertices.raw(
       ui.VertexMode.triangles,
       Float32List.sublistView(_positions, 0, count * 8),
@@ -529,13 +681,204 @@ class QuadBatch {
     );
     canvas.drawVertices(
       vertices,
-      // White sprite × per-vertex color = a tinted sprite.
+      // Image × per-vertex color: a tinted sprite, or a faded picture.
       ui.BlendMode.modulate,
-      _paint..blendMode = blendMode,
+      paint..blendMode = blendMode,
     );
     vertices.dispose();
   }
+}
 
-  static final Float64List _identity = Float64List.fromList(
-      const [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+final Float64List _identity = Float64List.fromList(const [
+  1,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  1,
+]);
+
+final ui.Paint _sheetShaderPaint = ui.Paint();
+ui.Image? _sheetShaderImage;
+
+/// The paint that fills triangles with the sprite sheet: texture
+/// coordinates are sheet pixels.
+ui.Paint _sheetPaint(SpriteSheet sheet) {
+  if (!identical(_sheetShaderImage, sheet.image)) {
+    _sheetShaderImage = sheet.image;
+    _sheetShaderPaint.shader = ui.ImageShader(
+      sheet.image,
+      ui.TileMode.clamp,
+      ui.TileMode.clamp,
+      _identity,
+      filterQuality: ui.FilterQuality.low,
+    );
+  }
+  return _sheetShaderPaint;
+}
+
+/// The corner order of [count] quads as two triangles each.
+Uint16List _quadIndices(int count) {
+  final indices = Uint16List(6 * count);
+  for (var q = 0; q < count; q++) {
+    final v = q * 4, at = q * 6;
+    indices
+      ..[at] = v
+      ..[at + 1] = v + 1
+      ..[at + 2] = v + 2
+      ..[at + 3] = v
+      ..[at + 4] = v + 2
+      ..[at + 5] = v + 3;
+  }
+  return indices;
+}
+
+/// A 16-bit index reaches 65,536 vertices: this many quads per draw call.
+const int _maxQuadsPerCall = 16384;
+
+/// Collects straight lines — the connections of a particle network — and
+/// draws them as thin quads with one `drawVertices` call per 16,384 lines.
+///
+/// Every line has its own color and opacity. Its soft edges come from a
+/// line profile in the [SpriteSheet], so it looks like an anti-aliased
+/// stroke on every backend.
+///
+/// Internal to the engine. Not re-entrant: [begin], fill and [flush]
+/// within one paint.
+class LineBatch {
+  Float32List _positions = Float32List(8 * 256);
+  Int32List _colors = Int32List(4 * 256);
+
+  /// Number of lines waiting to be drawn: how many [positions] and
+  /// [colors] have been written.
+  int length = 0;
+
+  /// Every line of a batch shows the same strip of the sheet, so the
+  /// texture coordinates only change when the stroke width does.
+  Float32List _texture = Float32List(0);
+  double _textureColumn = -1, _textureFrom = -1, _textureTo = -1;
+
+  static Uint16List _indices = Uint16List(0);
+
+  double _halfWidth = 0;
+  double _coverage = 1;
+
+  /// How the batch is blended onto the canvas.
+  ui.BlendMode blendMode = ui.BlendMode.srcOver;
+
+  /// What a stroke thinner than one physical pixel covers of the pixel it
+  /// is drawn in: multiply a line's opacity by this. `1` for any wider
+  /// stroke.
+  double get coverage => _coverage;
+
+  /// Starts a batch of lines [strokeWidth] logical pixels wide, on a
+  /// canvas with [pixelRatio] physical pixels per logical pixel.
+  void begin(SpriteSheet sheet, double strokeWidth, double pixelRatio) {
+    length = 0;
+    final ratio = pixelRatio > 0 ? pixelRatio : 1.0;
+    var physical = strokeWidth * ratio;
+    // A width of zero is a hairline: one physical pixel.
+    if (!(physical > 0)) physical = 1;
+    // A thinner stroke is drawn one pixel wide and fainter, as the
+    // rasterizer does.
+    _coverage = physical < 1 ? physical : 1;
+    if (physical < 1) physical = 1;
+
+    final level = SpriteSheet.lineLevelFor(physical);
+    final top = SpriteSheet.lineTops[level];
+    // The area under the profile is `top + 2` sheet pixels, and has to be
+    // the stroke width on screen; the quad spans the profile end to end.
+    _halfWidth = physical / (top + 2) * (top + 4) / 2 / ratio;
+
+    final column = sheet._lineRects[level * 3];
+    final from = sheet._lineRects[level * 3 + 1];
+    final to = sheet._lineRects[level * 3 + 2];
+    if (column != _textureColumn || from != _textureFrom || to != _textureTo) {
+      _textureColumn = column;
+      _textureFrom = from;
+      _textureTo = to;
+      _fillTexture(0);
+    }
+  }
+
+  void _fillTexture(int fromQuad) {
+    final texture = _texture;
+    final column = _textureColumn, from = _textureFrom, to = _textureTo;
+    for (var at = fromQuad * 8; at < texture.length; at += 8) {
+      texture[at] = column;
+      texture[at + 1] = from;
+      texture[at + 2] = column;
+      texture[at + 3] = from;
+      texture[at + 4] = column;
+      texture[at + 5] = to;
+      texture[at + 6] = column;
+      texture[at + 7] = to;
+    }
+  }
+
+  /// Makes room for [lines] lines in all.
+  void reserve(int lines) {
+    if (lines * 4 > _colors.length) {
+      var capacity = _colors.length ~/ 4;
+      while (capacity < lines) {
+        capacity *= 2;
+      }
+      _positions = Float32List(8 * capacity)..setAll(0, _positions);
+      _colors = Int32List(4 * capacity)..setAll(0, _colors);
+    }
+    if (lines * 8 > _texture.length) {
+      final filled = _texture.length ~/ 8;
+      _texture = Float32List(_positions.length)..setAll(0, _texture);
+      _fillTexture(filled);
+    }
+  }
+
+  /// Half the width of the quad that stands for a line, in logical pixels:
+  /// half the stroke plus the soft edge.
+  double get halfWidth => _halfWidth;
+
+  /// Four corners per line, x then y: the start of the line moved half the
+  /// quad's width ([halfWidth]) to one side, the end moved to the same
+  /// side, the end moved to the other side, and the start moved to the
+  /// other side. The painter's loop writes them, and [colors], directly —
+  /// a call per line would cost as much as the line — after [reserve], and
+  /// sets [length] when it is done.
+  Float32List get positions => _positions;
+
+  /// One 32-bit ARGB color per corner, four per line.
+  Int32List get colors => _colors;
+
+  /// Draws everything added since [begin].
+  void flush(ui.Canvas canvas, SpriteSheet sheet) {
+    final count = length;
+    if (count == 0) return;
+    length = 0;
+    final perCall = count < _maxQuadsPerCall ? count : _maxQuadsPerCall;
+    if (_indices.length < perCall * 6) _indices = _quadIndices(perCall);
+    final paint = _sheetPaint(sheet)..blendMode = blendMode;
+    for (var from = 0; from < count; from += _maxQuadsPerCall) {
+      final to =
+          from + _maxQuadsPerCall < count ? from + _maxQuadsPerCall : count;
+      final vertices = ui.Vertices.raw(
+        ui.VertexMode.triangles,
+        Float32List.sublistView(_positions, from * 8, to * 8),
+        textureCoordinates: Float32List.sublistView(_texture, from * 8, to * 8),
+        colors: Int32List.sublistView(_colors, from * 4, to * 4),
+        indices: Uint16List.sublistView(_indices, 0, (to - from) * 6),
+      );
+      // White profile × per-line color = a tinted, soft-edged line.
+      canvas.drawVertices(vertices, ui.BlendMode.modulate, paint);
+      vertices.dispose();
+    }
+  }
 }

@@ -13,6 +13,10 @@
 //   onScreen  those whose centre is inside the window
 //   moved     whether the shapes are somewhere else than in the last sample
 //   lines     line segments (network scenes)
+//
+// particles_flutter draws images, text and (in big scenes) rectangles and
+// confetti with `drawVertices`, which cannot be read back: those show up
+// under `calls` only, and its lines are counted by its painter.
 //   calls     canvas draw calls, by method
 //
 // `confetti` (the package) steps its simulation by the wall clock, not by
@@ -28,6 +32,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:particle_benchmarks/scenarios.dart';
 import 'package:particles_flutter/particles_flutter.dart' as pf;
+import 'package:particles_flutter/src/painters/particle_painter.dart' as pf;
 
 const _window = Size(1280, 800);
 const _frame = Duration(microseconds: 8333);
@@ -317,6 +322,11 @@ void main() {
         final canvas = CountingCanvas(Offset.zero & _window);
         final root = tester.renderObject(find.byType(MaterialApp));
         root.paint(TestRecordingPaintingContext(canvas), Offset.zero);
+        if (scenario.package == 'particles_flutter') {
+          // Its lines go out as one batch of quads, which a canvas cannot
+          // count; the painter says how many there were.
+          canvas.lines += pf.ParticlePainter.debugBatchedLineCount;
+        }
         samples.add(_Sample(at, canvas, _referenceState(tester)));
       }
 
