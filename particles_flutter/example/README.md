@@ -1,16 +1,16 @@
-# example
+# Particles in the Wild — the particles_flutter demo
 
-A new Flutter project.
+The example app is a field guide: a shelf of every ready-made `ParticleEffect`, then eleven scenes that put the engine to work in real interfaces — a checkout success screen, a weather card, a streak badge, a word made of grains, a music player, a storybook and more. Each scene's label opens its field notes with the code behind it.
 
-## Getting Started
+It is deployed as the [live demo](https://particles-flutter.vercel.app).
 
-This project is a starting point for a Flutter application.
+```sh
+flutter run                      # the field guide
+flutter run -t lib/minimal.dart  # the smallest possible app: snow + a confetti button
+flutter run -d chrome            # on the web
+```
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- [`lib/minimal.dart`](lib/minimal.dart) — start here.
+- [`lib/scenes/shelf_scene.dart`](lib/scenes/shelf_scene.dart) — the one-line effects, side by side.
+- [`lib/scenes/`](lib/scenes) — the hand-built scenes.
+- [`example.md`](example.md) — copy-paste snippets (shown on pub.dev).

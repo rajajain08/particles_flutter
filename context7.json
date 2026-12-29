@@ -1,0 +1,30 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "particles_flutter",
+  "description": "Particle effects for Flutter: one-line confetti, snow, rain, fireworks, fire, floating hearts, sparkles, petals, starfield, shooting stars, fireflies, bubbles, embers, particle network, emoji and image effects, plus a customisable particle engine with physics, emitters, bursts and touch interaction.",
+  "folders": [
+    "particles_flutter"
+  ],
+  "excludeFolders": [
+    "particles_flutter/example/android",
+    "particles_flutter/example/ios",
+    "particles_flutter/example/linux",
+    "particles_flutter/example/macos",
+    "particles_flutter/example/windows",
+    "particles_flutter/readme_src",
+    "particles_flutter/build",
+    "particles_flutter/test",
+    "particles_flutter/tool"
+  ],
+  "rules": [
+    "Import package:particles_flutter/particles_flutter.dart; it exports the whole API. Requires Flutter 3.27+.",
+    "For a one-off celebration call showConfetti(context); it plays over the whole screen and removes itself. showParticleEffect(context, effect, duration: ...) does the same for any effect.",
+    "Use a ParticleEffect preset when one fits: snow, rain, petals, starfield, shootingStars, fireflies, sparkles, bubbles, embers, fire, hearts, confetti, fireworks, network, emoji, images.",
+    "Give a ParticleEffect a child to draw it over that widget (behind: true draws it underneath). Without a child, ParticleEffect and Particles fill their parent and need bounded constraints, e.g. a Stack with Positioned.fill. They draw no background and never absorb pointer events.",
+    "Fire confetti, fireworks, hearts or emoji inside a layout with a BurstEmitterController kept in a State field: controller.trigger() or controller.trigger(at: localOffset). An effect given a controller waits for trigger(); without one it plays by itself.",
+    "Units are logical pixels and seconds: velocity in px/s, lifetime in seconds, rotationSpeed in rad/s, gravity in px/s².",
+    "Particles reads its particle list once; give the widget a new key to replace the list.",
+    "Particles created by a BurstEmitter particleFactory must have a lifetime and should use velocity: Offset.zero.",
+    "Wrap particles in GestureDetector(behavior: HitTestBehavior.opaque) to receive taps on them."
+  ]
+}
