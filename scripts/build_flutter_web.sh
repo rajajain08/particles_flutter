@@ -18,4 +18,6 @@ flutter precache --web
 cd particles_flutter/example
 rm -f pubspec.lock
 flutter pub get
-flutter build web --release --no-tree-shake-icons
+# Icon fonts are tree-shaken (1.6 MB -> 8 KB); nothing in the app builds
+# IconData at runtime.
+flutter build web --release
