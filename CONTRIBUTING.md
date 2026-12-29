@@ -23,7 +23,9 @@ flutter analyze              # must print "No issues found!"
 dart format lib test tool    # the code is kept formatted
 ```
 
-The package is developed on the Flutter version pinned in `.github/workflows/ci.yml`; CI also runs the tests on the newest stable.
+The package is developed on the Flutter version pinned in `.github/workflows/ci.yml`; CI also runs the tests on the newest stable and compiles the library on the oldest Flutter the pubspec allows, so check that an API you reach for exists there.
+
+The tests run with leak tracking on (`test/flutter_test_config.dart`): a test that leaves a ticker, controller, picture or image undisposed fails.
 
 ## Making a change
 
