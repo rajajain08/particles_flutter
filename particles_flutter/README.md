@@ -474,6 +474,8 @@ Full API docs with examples: [pub.dev/documentation/particles_flutter](https://p
 | `interaction` | `ParticleInteraction?` | `null` | Tap and hover push particles away. |
 | `onParticleExpired` | `void Function(Particle)?` | `null` | Called when a lifetime ends, before respawn. |
 | `onBurstsComplete` | `VoidCallback?` | `null` | Called each time the burst emitters have finished: last particle gone, nothing queued. |
+| `onTick` | `void Function(List<Particle>, double)?` | `null` | Called every frame after the particles have moved: your own forces and rules. |
+| `simulateWhenHidden` | `bool` | `false` | Keep simulating while the widget is not painted (scrolled away, offstage). By default it stops and costs nothing. |
 | `paused` | `bool` | `false` | Freeze; no frames are scheduled while paused. |
 | `timeScale` | `double` | `1` | Speed multiplier for the whole simulation. |
 | `clipBehavior` | `Clip` | `Clip.none` | Clip particles to the canvas. |
@@ -504,6 +506,8 @@ All of them also require `color` and `velocity` (`TextParticle`: only `velocity`
 | `color` | `Color` | required | Base color. |
 | `velocity` | `Offset` | required | Initial velocity, px/s. `+x` right, `+y` down. |
 | `rotationSpeed` | `double` | `0` | Radians per second. |
+| `alignToVelocity` | `bool` | `false` | Keep turning to face the direction of travel (rain, comets, arrows, birds). |
+| `target` | `Offset?` | `null` | A point the particle is drawn to by `ParticlePhysics.spring`. Assignable at any time. |
 | `startPosition` | `Offset?` | random | Exact spawn point. |
 | `lifetime` | `double?` | `null` (forever) | Seconds until it expires and respawns. |
 | `endColor` | `Color?` | — | Fade to this color over the lifetime. |
@@ -540,6 +544,8 @@ Lifetime animations need a `lifetime`. Live state is readable and writable on ev
 | `turbulence` | `double` | `0` | Strength of a drifting swirl field, px/s². |
 | `turbulenceScale` | `double` | `140` | Size of the swirls in px. |
 | `steering` | `double` | `0` | Pull back toward each particle's own initial velocity. |
+| `spring` | `double` | `0` | Stiffness of a spring that pulls each particle to its `target`: shapes made of particles, morphing. |
+| `springDamping` | `double` | `1` | `1` arrives without overshooting; lower values wobble first. |
 | `attractors` | `List<Attractor>` | `[]` | Points that pull (`strength > 0`) or push (`< 0`) within a `radius`. |
 | `maxSpeed` | `double?` | `null` | Speed cap, px/s. |
 
@@ -577,6 +583,7 @@ Fires `particleCount` particles at once. Without a `controller` it fires on its 
 | `physics` | `ParticlePhysics?` | `null` | Forces for this emitter's particles. |
 | `enableTrails` | `bool` | `false` | Allow trails on its particles. |
 | `maxPoolSize` | `int` | `500` | Cap on pooled particles; oldest are reclaimed. |
+| `onParticleExpired` | `void Function(Particle)?` | `null` | Called when one of its particles burns out: set off another burst there (a rocket that explodes). |
 
 Angles are radians, clockwise from "right": `0` is right, `pi / 2` is down, `-pi / 2` is up.
 
