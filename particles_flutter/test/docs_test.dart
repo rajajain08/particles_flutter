@@ -63,6 +63,8 @@ void main() {
     'DirectionalBurst',
     'CustomBurst',
     'ParticleInteraction',
+    'PointerMode',
+    'Flock',
     'ParticleShapeSampler',
     'ParticleOverlayHandle',
     'showConfetti',

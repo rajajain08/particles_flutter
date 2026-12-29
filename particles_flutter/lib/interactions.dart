@@ -1,4 +1,5 @@
-/// Tap and hover interaction for the particle engine: [ParticleInteraction].
+/// Pointer interaction for the particle engine: [ParticleInteraction] and
+/// its [PointerMode]s (repel, attract, swirl).
 ///
 /// Prefer the single import
 /// `package:particles_flutter/particles_flutter.dart`.

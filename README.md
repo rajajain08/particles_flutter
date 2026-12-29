@@ -3,7 +3,7 @@
 # particles_flutter
 
 **Particle effects for Flutter.**
-Confetti, snow, fireworks, fire, floating hearts, sparkles, rain, falling petals, starfields, shooting stars, fireflies, bubbles, embers and animated particle backgrounds in one line — with a fast, fully customisable particle system underneath for when you want to build your own.
+Confetti, snow, fireworks, fire, smoke, floating hearts, sparkles, rain, falling petals, starfields, warp speed, bokeh, fireflies, bubbles, text and logos made of particles, flocks, cursor trails and animated particle backgrounds in one line — with a fast, fully customisable particle system underneath for when you want to build your own.
 
 [![pub package](https://img.shields.io/pub/v/particles_flutter.svg)](https://pub.dev/packages/particles_flutter)
 [![pub points](https://img.shields.io/pub/points/particles_flutter)](https://pub.dev/packages/particles_flutter/score)
@@ -27,23 +27,23 @@ showConfetti(context);
 ParticleEffect.snow(child: MyPage())
 ```
 
-- **One line per effect.** Sixteen ready-made effects on `ParticleEffect`: snow, rain, confetti, fireworks, fire, hearts, sparkles, petals, starfield, shooting stars, fireflies, bubbles, embers, network, emoji and your own images.
+- **One line per effect.** Twenty-three ready-made effects on `ParticleEffect`: snow, rain, confetti, fireworks, fire, smoke, hearts, sparkles, petals, starfield, shooting stars, warp, bokeh, fireflies, bubbles, embers, network, swarm, text, shape, trail, emoji and your own images.
 - **Nothing to wire up.** `showConfetti(context)` fires over the whole screen and removes itself. `ParticleEffect.snow(child: ...)` wraps any widget. Effects draw no background and leave taps to the widgets around them.
-- **A real engine underneath.** `Particles` animates any list of particles: nine built-in shapes, color/scale/opacity over lifetime, trails, glow, gravity, wind, drag, turbulence, attractors, emitters, bursts, tap and hover interaction, and particles arranged into text or images.
+- **A real engine underneath.** `Particles` animates any list of particles: nine built-in shapes, color/scale/opacity over lifetime, trails, glow, gravity, wind, drag, turbulence, springs, attractors, flocking, emitters, bursts, bounces that settle, a pointer that repels, attracts or swirls, and particles that arrange themselves into text or images.
 - **Fast.** 20,000 particles in under 2 ms a frame, and 5,000 pieces of confetti in 1 ms — ten times less than the `confetti` package needs: circles, glows, rectangles and confetti are drawn in one GPU batch. [Benchmarks against nine other packages](#compared-with-other-packages) are in the repo for you to run.
 - **Runs everywhere Flutter does.** iOS, Android, web (WASM-ready), macOS, Windows, Linux. No dependencies besides Flutter.
 
-**Use it for** a celebration when an order goes through (confetti, fireworks) · a snowfall or Christmas theme · an animated particle background for a login or landing page · floating hearts and emoji reactions on a like button · sparkles on a reward · rain, petals or autumn leaves on a weather or seasonal screen · any particle animation of your own.
+**Use it for** a celebration when an order goes through (confetti, fireworks) · a snowfall or Christmas theme · an animated particle background for a login or landing page · floating hearts and emoji reactions on a like button · sparkles on a reward · rain, petals or autumn leaves on a weather or seasonal screen · a headline or logo that assembles itself from particles · a sparkling cursor trail · any particle animation of your own.
 
 ## Contents
 
 - [Install](#install)
 - [Ready-made effects](#ready-made-effects)
-  - [Confetti in one line](#confetti-in-one-line) · [Confetti in your own layout](#confetti-in-your-own-layout) · [Hearts and emoji reactions on tap](#hearts-and-emoji-reactions-on-tap) · [Fireworks where the user taps](#fireworks-where-the-user-taps)
+  - [Confetti in one line](#confetti-in-one-line) · [Confetti in your own layout](#confetti-in-your-own-layout) · [Hearts and emoji reactions on tap](#hearts-and-emoji-reactions-on-tap) · [Fireworks where the user taps](#fireworks-where-the-user-taps) · [Text and logos made of particles](#text-and-logos-made-of-particles) · [A trail behind the pointer](#a-trail-behind-the-pointer)
 - [Build your own](#build-your-own)
 - [Recipes](#recipes)
 - [Reference](#reference)
-  - [Particles](#particles) · [Shapes](#shapes) · [Every particle](#every-particle) · [Bounds](#bounds) · [Physics](#physics) · [Emitter](#emitter) · [BurstEmitter](#burstemitter) · [Overlay functions](#overlay-functions) · [Interaction](#interaction) · [Shape sampler](#shape-sampler) · [Custom shapes](#custom-shapes)
+  - [Particles](#particles) · [Shapes](#shapes) · [Every particle](#every-particle) · [Bounds](#bounds) · [Physics](#physics) · [Flock](#flock) · [Emitter](#emitter) · [BurstEmitter](#burstemitter) · [Overlay functions](#overlay-functions) · [Interaction](#interaction) · [Shape sampler](#shape-sampler) · [Custom shapes](#custom-shapes)
 - [Performance](#performance) · [Compared with other packages](#compared-with-other-packages)
 - [Accessibility](#accessibility)
 - [Testing](#testing)
@@ -93,7 +93,7 @@ Stack(
 |---|---|---|
 | <img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/snow.gif" width="180" alt="Snow"/> | **Snow** — flakes with depth; `wind` blows them sideways | `const ParticleEffect.snow()` |
 | <img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/confetti.gif" width="180" alt="Confetti"/> | **Confetti** — tumbling paper from two cannons, or a pop with `style: ConfettiStyle.burst` | `ParticleEffect.confetti(controller: c)` |
-| <img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/fireworks.gif" width="180" alt="Fireworks"/> | **Fireworks** — a show that runs itself; launch shells on tap | `const ParticleEffect.fireworks()` |
+| <img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/fireworks.gif" width="180" alt="Fireworks"/> | **Fireworks** — a show that runs itself, every shell carried up by a rocket; launch your own on tap | `const ParticleEffect.fireworks()` |
 | <img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/hearts.gif" width="180" alt="Floating hearts"/> | **Hearts** — a rising stream, or a pop of hearts on every like | `ParticleEffect.hearts(controller: c)` |
 | <img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/sparkles.gif" width="180" alt="Sparkles"/> | **Sparkles** — four-pointed glints that twinkle in and out | `const ParticleEffect.sparkles()` |
 | <img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/petals.gif" width="180" alt="Falling petals"/> | **Petals** — cherry blossom tumbling on the breeze; autumn leaves with other `colors` | `const ParticleEffect.petals()` |
@@ -105,6 +105,13 @@ Stack(
 | <img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/fire.gif" width="180" alt="Fire"/> | **Fire** — flames licking up from the bottom edge, white-hot where they overlap | `const ParticleEffect.fire()` |
 | <img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/embers.gif" width="180" alt="Embers"/> | **Embers** — sparks rising off a fire, cooling as they fade | `const ParticleEffect.embers()` |
 | <img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/network.gif" width="180" alt="Particle network"/> | **Network** — drifting dots joined by lines (the particles.js look); the pointer pushes them | `const ParticleEffect.network()` |
+| <img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/text.gif" width="180" alt="Text made of particles"/> | **Text** — a word written in particles: they fly in, settle on the letters and part around the pointer; change `text` and they rearrange | `const ParticleEffect.text(text: 'HELLO')` |
+| <img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/shape.gif" width="180" alt="An icon made of particles"/> | **Shape** — the same for an icon or an image: a logo that assembles itself, in its own colors | `const ParticleEffect.shape(icon: Icons.favorite)` |
+| <img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/swarm.gif" width="180" alt="A flock of particles"/> | **Swarm** — a flock that turns together, splits, rejoins and parts around the pointer | `const ParticleEffect.swarm()` |
+| <img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/trail.gif" width="180" alt="Sparkling pointer trail"/> | **Trail** — glints and a glowing line that follow the pointer or finger | `const ParticleEffect.trail(child: page)` |
+| <img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/warp.gif" width="180" alt="Warp speed star streaks"/> | **Warp** — stars streaking past; `speed` goes from drifting dots to hyperspace | `const ParticleEffect.warp()` |
+| <img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/bokeh.gif" width="180" alt="Bokeh lights"/> | **Bokeh** — large, soft, out-of-focus lights breathing on a dark background | `const ParticleEffect.bokeh()` |
+| <img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/smoke.gif" width="180" alt="Smoke"/> | **Smoke** — puffs that swell and thin as they climb; a plume from one spot with `origin` | `const ParticleEffect.smoke()` |
 | <img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/emoji.gif" width="180" alt="Floating emoji"/> | **Emoji** — any glyphs, falling or `rising`; or popped on demand as reactions | `const ParticleEffect.emoji(emojis: ['❤️', '✨'], rising: true)` |
 | | **Images** — your own PNGs drifting down or up: leaves, coins, a logo | `const ParticleEffect.images(images: [AssetImage('assets/leaf.png')])` |
 
@@ -122,9 +129,9 @@ Options shared by every effect:
 | `seed` | `int?` | `null` | Makes the effect identical on every run (golden tests). |
 | `width`, `height` | `double?` | fill parent | Fixed size instead of filling the parent (ignored with a `child`). |
 
-Effect-specific options: `wind` (snow, rain, petals) · `controller`, `autoPlay`, `onComplete` (confetti, fireworks, hearts, emoji) · `popCount` (hearts, emoji) · `style`, `origin`, `shapes` (confetti) · `interactive`, `lineColor`, `connectDistance` (network) · `emojis`, `textStyle` (emoji) · `images`, `imageSize` (images) · `rising` (emoji, images). `emoji` and `images` have no `colors`.
+Effect-specific options: `wind` (snow, rain, petals, smoke) · `controller`, `autoPlay`, `onComplete` (confetti, fireworks, hearts, emoji) · `rockets` (fireworks) · `popCount` (hearts, emoji) · `style`, `shapes` (confetti) · `origin` (confetti, smoke, warp) · `spread` (smoke) · `interactive` (network, text, shape, swarm) · `pointerMode`, `connectPointer`, `lineColor`, `connectDistance` (network) · `text`, `fontSize`, `fontWeight`, `fontFamily`, `textStyle` (text) · `icon`, `image`, `size` (shape) · `alignment` (text, shape) · `emojis`, `textStyle` (emoji) · `images`, `imageSize` (images) · `rising` (emoji, images). `emoji` and `images` have no `colors`.
 
-Options can change while an effect runs. Give `snow` a new `count`, `colors` or `wind` — from a slider, a theme switch, the weather — and it adapts where it is: flakes keep their places, confetti in the air keeps flying, a fireworks show keeps its beat. Nothing replays; only the effects that stream from an edge (fire, embers, a stream of hearts) start their stream again.
+Options can change while an effect runs. Give `snow` a new `count`, `colors` or `wind` — from a slider, a theme switch, the weather — and it adapts where it is: flakes keep their places, confetti in the air keeps flying, a fireworks show keeps its beat. Nothing replays; only the effects that stream from an edge (fire, smoke, embers, a stream of hearts) start their stream again.
 
 ### Confetti in one line
 
@@ -238,6 +245,33 @@ GestureDetector(
 ```
 
 The particle canvas never claims pointer events itself, so a `GestureDetector` or `Listener` wrapped around it needs `behavior: HitTestBehavior.opaque` to receive taps on empty space.
+
+### Text and logos made of particles
+
+<img src="https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/doc/previews/text_morph.gif" width="360" alt="A word made of particles morphing into another word"/>
+
+```dart
+ParticleEffect.text(
+  text: word, // setState a new word: the same particles rearrange into it
+  colors: const [Color(0xFF7CF7FF), Color(0xFFB69CFF)], // a gradient, left to right
+)
+
+const ParticleEffect.shape(icon: Icons.favorite)
+const ParticleEffect.shape(image: AssetImage('assets/logo.png')) // keeps the image's colors
+```
+
+The particles fly in from all over the canvas, settle and shimmer; the pointer or a finger parts them and they flow back. The text is as large as fits the widget unless you give a `fontSize` (`size` for a shape), `alignment` places it, and `count` sets the number of particles — by default it follows the size of the letters. Transparent parts of an image stay empty. Screen readers are told the text, and a `paused` text or shape is simply shown assembled.
+
+### A trail behind the pointer
+
+```dart
+ParticleEffect.trail(child: page)
+
+// Or over the whole app for a while:
+showParticleEffect(context, const ParticleEffect.trail(), duration: const Duration(minutes: 1));
+```
+
+It only watches the pointer: taps, drags and scrolling reach the page as before, and nothing is drawn (or scheduled) while the pointer rests. `ParticleEffect.swarm`, `text` and `shape` follow the pointer the same way. They see it where hit testing reaches them, so wrap the page with `child:` rather than laying the effect under an opaque widget.
 
 ## Build your own
 
@@ -392,32 +426,58 @@ Particles(
 ### Particles that follow the finger
 
 ```dart
-Offset pointer = Offset.zero;
-
-Listener(
-  behavior: HitTestBehavior.opaque, // particles let the pointer through
-  onPointerMove: (event) => pointer = event.localPosition,
-  onPointerHover: (event) => pointer = event.localPosition,
-  child: Particles(
-    boundType: BoundType.wrapAround,
-    particlePhysics: ParticlePhysics(
-      gravityScale: 0,
-      maxSpeed: 320,
-      steering: 0.6, // settle back to their own pace afterwards
-      attractors: [
-        Attractor(
-          position: () => pointer, // read every frame
-          strength: 2400,          // negative repels
-          radius: 260,
-        ),
-      ],
-    ),
-    particles: dots,
+Particles(
+  boundType: BoundType.wrapAround,
+  interaction: const ParticleInteraction(
+    mode: PointerMode.attract, // or PointerMode.swirl; the default repels
+    enableHover: true,         // the mouse cursor too, not only a finger held down
+    awayRadius: 220,           // reach, in pixels
+    strength: 900,             // pull, px/s²
+    connectPointer: true,      // lines from the pointer to the particles near it
   ),
+  particles: dots,
+)
+```
+
+For a pull that belongs to the scene and not to the pointer — a planet, a drain — give `ParticlePhysics` an `Attractor(position: () => point, strength: 2400, radius: 260)`; a negative strength pushes.
+
+### A flock
+
+```dart
+final flock = Flock(worldSize: canvasSize); // set worldSize with wrapAround
+
+Particles(
+  boundType: BoundType.wrapAround,
+  onTick: flock.update, // steers the particles every frame
+  particles: [
+    for (var i = 0; i < 200; i++)
+      TriangularParticle(
+        width: 7,
+        height: 11,
+        color: Colors.white,
+        velocity: Offset.fromDirection(rng.nextDouble() * 2 * pi, 100),
+        alignToVelocity: true, // nose first
+      ),
+  ],
+)
+```
+
+`Flock` is the boids algorithm — keep apart, head the same way, stay together — with neighbours found through a grid, so a couple of thousand birds fit in a frame. `ParticleEffect.swarm()` is this, ready-made.
+
+### Balls that bounce and come to rest
+
+```dart
+Particles(
+  boundType: BoundType.bounce,
+  restitution: 0.7, // speed kept on each bounce; 1 bounces for ever
+  particlePhysics: const ParticlePhysics(gravityScale: 900),
+  particles: balls,
 )
 ```
 
 ### Text made of particles
+
+`ParticleEffect.text` does this in one line. In a scene of your own, sample the points and give each particle one as its `target`; a spring pulls it there:
 
 ```dart
 final points = await ParticleShapeSampler.fromText(
@@ -427,18 +487,21 @@ final points = await ParticleShapeSampler.fromText(
   maxPoints: 900,
 );
 
-final particles = [
-  for (final point in ParticleShapeSampler.centered(points, canvasSize))
-    CircularParticle(
-      radius: 1.4,
-      color: Colors.white,
-      velocity: Offset.zero,
-      startPosition: point, // stays exactly here
-    ),
-];
+Particles(
+  particlePhysics: const ParticlePhysics(gravityScale: 0, spring: 40),
+  particles: [
+    for (final point in ParticleShapeSampler.centered(points, canvasSize))
+      CircularParticle(
+        radius: 1.4,
+        color: Colors.white,
+        velocity: Offset.zero,
+        target: point, // flies here from wherever it starts, and stays
+      ),
+  ],
+)
 ```
 
-`fromIcon(Icons.favorite)` and `fromImage(uiImage)` work the same way.
+Assign new `target`s later and the particles morph into the next shape. `fromIcon(Icons.favorite)` and `fromImage(uiImage)` work the same way.
 
 ### Hearts, stars and other shapes
 
@@ -466,12 +529,13 @@ Full API docs with examples: [pub.dev/documentation/particles_flutter](https://p
 | `particles` | `List<Particle>` | required | The particles to animate. `const []` for burst-only scenes. |
 | `width`, `height` | `double?` | fill parent | Canvas size in logical pixels. |
 | `boundType` | `BoundType` | `none` | What happens at the edges. See [Bounds](#bounds). |
+| `restitution` | `double` | `1` | Speed kept on a bounce, `0`–`1`. Below 1, a scene with gravity comes to rest. |
 | `particlePhysics` | `ParticlePhysics?` | `null` | Gravity, wind, drag, turbulence, attractors. |
 | `particleEmitter` | `Emitter?` | `null` | Release particles from a point/region over time. |
 | `burstEmitters` | `List<BurstEmitter>` | `[]` | Explosions, alongside the main list. |
 | `connectDots` | `bool` | `false` | Draw lines between nearby particles. |
 | `connectionStyle` | `ConnectionStyle` | 110 px, 1.2 wide, fading | `maxDistance`, `color`, `strokeWidth`, `distanceFade`. |
-| `interaction` | `ParticleInteraction?` | `null` | Tap and hover push particles away. |
+| `interaction` | `ParticleInteraction?` | `null` | The pointer pushes, gathers or stirs particles. See [Interaction](#interaction). |
 | `onParticleExpired` | `void Function(Particle)?` | `null` | Called when a lifetime ends, before respawn. |
 | `onBurstsComplete` | `VoidCallback?` | `null` | Called each time the burst emitters have finished: last particle gone, nothing queued. |
 | `onTick` | `void Function(List<Particle>, double)?` | `null` | Called every frame after the particles have moved: your own forces and rules. |
@@ -528,7 +592,7 @@ Lifetime animations need a `lifetime`. Live state is readable and writable on ev
 |---|---|
 | `none` | Particles leave the canvas (default). A recycling emitter sends them back. |
 | `wrapAround` | Leave one edge, re-enter from the opposite one. |
-| `bounce` | Bounce off the edges. |
+| `bounce` | Bounce off the edges. `Particles.restitution` below 1 takes speed at every bounce (about `0.8` a rubber ball, `0.5` wood, `0.2` paper) and lets particles settle. |
 
 `BoundType.None`, `.WrapAround` and `.Bounce` are the same values under their original names.
 
@@ -551,6 +615,23 @@ Lifetime animations need a `lifetime`. Live state is readable and writable on ev
 
 `ParticlePhysics` is read every frame, so rebuilding `Particles` with new values animates the forces.
 
+### Flock
+
+Flocking (boids) for any particle list: `Particles(onTick: flock.update, ...)`. Every setting is a plain field, so sliders can change them while the scene runs.
+
+| Parameter | Type | Default | What it does |
+|---|---|---|---|
+| `separation`, `alignment`, `cohesion` | `double` | `2`, `1`, `1` | Weight of the three rules: keep apart, head the same way, stay together. |
+| `perceptionRadius` | `double` | `60` | How far a bird sees its neighbours, px. |
+| `separationDistance` | `double?` | half the radius | Closer than this, birds steer apart. |
+| `minSpeed`, `maxSpeed` | `double` | `70`, `150` | Speed range, px/s. |
+| `maxForce` | `double` | `240` | Hardest turn a rule can ask for, px/s². |
+| `wander` | `double` | `0` | Restlessness of each bird, px/s². |
+| `worldSize` | `Size?` | `null` | Canvas size, for flocks that wrap around the edges (`BoundType.wrapAround`). |
+| `avoid`, `avoidRadius` | `Offset?`, `double` | `null`, `120` | A point the flock flees from: the pointer, a predator. |
+
+`flock.neighborCount(index)` tells how many neighbours a bird had on the last update.
+
 ### Emitter
 
 Releases the main `particles` list over time instead of scattering it.
@@ -563,6 +644,8 @@ Releases the main `particles` list over time instead of scattering it.
 | `clusterSize` | `int` | `1` | Particles released together. |
 | `delay` | `Duration` | `0` | Time between clusters. |
 | `recycles` | `bool` | `false` | Send expired / escaped particles back to the emitter. |
+
+The list stays yours while the scene runs: an entry you add is released when its turn comes, one you remove is gone, and one you replace is shown from the next frame on.
 
 ### BurstEmitter
 
@@ -607,16 +690,29 @@ Both return a `ParticleOverlayHandle`: `dismiss({fade})` ends the effect early, 
 
 ### Interaction
 
-`ParticleInteraction` on `Particles.interaction` makes taps (and, with `enableHover`, the mouse cursor) push particles away.
+`ParticleInteraction` on `Particles.interaction` lets the pointer act on the particles. `mode` says how:
+
+| `PointerMode` | What the pointer does |
+|---|---|
+| `repel` | A tap pushes the particles around it away, the cursor parts them (the default). |
+| `attract` | Gathers the particles within reach; they follow the pointer as it moves. |
+| `swirl` | Sweeps them into orbit around the pointer. |
+
+`attract` and `swirl` work while a finger or mouse button is down and, with `enableHover`, wherever the cursor is.
 
 | Parameter | Type | Default | What it does |
 |---|---|---|---|
-| `awayRadius` | `double` | `100` | Tap radius; particles inside are pushed to its edge. |
-| `onTapAnimation` | `bool` | `true` | Glide away (true) or jump (false). |
-| `awayAnimationDuration` | `Duration` | 600 ms | Length of the glide. |
-| `awayAnimationCurve` | `Curve` | `Curves.easeIn` | Easing of the glide. |
-| `enableHover` | `bool` | `false` | Mouse cursor pushes too. |
-| `hoverRadius` | `double` | `awayRadius` | Cursor push radius. |
+| `mode` | `PointerMode` | `repel` | See above. |
+| `strength` | `double` | `600` | Strongest pull of `attract` / `swirl`, px/s². Negative swirls counter-clockwise. |
+| `awayRadius` | `double` | `100` | Reach of a touch. With `repel`: the tap radius; particles inside are pushed to its edge. |
+| `enableHover` | `bool` | `false` | The mouse cursor acts too, without a button held. |
+| `hoverRadius` | `double` | `awayRadius` | Reach of the hovering cursor. |
+| `connectPointer` | `bool` | `false` | Draw lines from the pointer to the particles within `connectionStyle.maxDistance`. |
+| `onTapAnimation` | `bool` | `true` | `repel`: glide away (true) or jump (false). |
+| `awayAnimationDuration` | `Duration` | 600 ms | `repel`: length of the glide. |
+| `awayAnimationCurve` | `Curve` | `Curves.easeIn` | `repel`: easing of the glide. |
+
+`const ParticleInteraction.none(enableHover: true, connectPointer: true)` draws the lines and moves nothing.
 
 ### Shape sampler
 
@@ -701,7 +797,7 @@ Read it with these in mind:
 
 ## Accessibility
 
-Particles are decorative and carry no semantics. To honour the platform's reduce-motion setting:
+Particles are decorative and carry no semantics; only `ParticleEffect.text` tells screen readers its text. To honour the platform's reduce-motion setting:
 
 ```dart
 ParticleEffect.snow(paused: MediaQuery.disableAnimationsOf(context))
@@ -737,16 +833,25 @@ Wrap your page: `ParticleEffect.snow(child: page)`. `wind` blows it sideways, `c
 `await showConfetti(context).done`, or pass `onComplete:` to `ParticleEffect.confetti`.
 
 **Is there a particles.js-style network background for Flutter?**
-`const ParticleEffect.network()`, or `Particles(connectDots: true, ...)` for full control.
+`const ParticleEffect.network()`; `connectPointer: true` adds the lines to the cursor ("grab"), and `pointerMode` chooses between pushing, gathering and stirring the dots. `Particles(connectDots: true, ...)` gives full control.
+
+**How do I write text or show a logo with particles?**
+`ParticleEffect.text(text: 'HELLO')` and `ParticleEffect.shape(icon: ...)` or `shape(image: ...)`. Give them new text or a new image and the particles morph into it.
+
+**How do I make particles follow the mouse or a finger?**
+`ParticleEffect.trail(child: page)` for a sparkling trail. In a scene of your own: `interaction: const ParticleInteraction(mode: PointerMode.attract, enableHover: true)`.
+
+**How do I make a flock of birds, a school of fish, a swarm?**
+`const ParticleEffect.swarm()`, or the `Flock` class with any particles: `Particles(onTick: flock.update, ...)`.
 
 **The particles don't show up.**
 Check that the widget has a size: it fills its parent, so the parent must give it bounded constraints (wrap it in `Positioned.fill`, `SizedBox.expand` or `Expanded`). And check the colors against your background — the effects draw no background of their own.
 
 **Will it block taps on my buttons?**
-No. The canvas ignores pointer events. Only `interaction:` (and `ParticleEffect.network`, which uses it — pass `interactive: false`) listens for taps.
+No. The canvas ignores pointer events. Only `interaction:` (and `ParticleEffect.network`, which uses it — pass `interactive: false`) takes taps. The effects that follow the pointer (`trail`, `swarm`, `text`, `shape`) only watch it go by.
 
 **How do I change the particles after the widget is built?**
-The list is read once. Give `Particles` a new `key` to start over with a new list, or replace elements of the same list in place. Everything else — forces, bounds, the emitter's position, `paused`, `timeScale` — updates live on rebuild.
+Edit the list you gave it: add, remove or replace entries and the scene follows on the next frame, with or without an emitter. To start over with a different list, give `Particles` a new `key`. Everything else — forces, bounds, the emitter's position, `paused`, `timeScale` — updates live on rebuild.
 
 **Can I use emoji or text as particles?**
 `ParticleEffect.emoji(emojis: ['🎉'])` for a ready-made effect; `TextParticle(text: '🎉')` in a scene of your own.
@@ -770,7 +875,7 @@ Yes. It is pure Dart on top of Flutter's canvas, and compiles to both JavaScript
 
 ## Upgrading
 
-Code written for 3.2 compiles unchanged against 3.5: the separate `engine.dart`, `shapes.dart`, `physics.dart` and `interactions.dart` imports, `BoundType.WrapAround`, `updatePosition` and friends, and subclasses of `Particle`, `Emitter` and `ParticlePhysics` all keep working. (3.3 and 3.4 were never published, so this is the release that follows 3.2.) Some things look or behave differently on purpose — what you may notice:
+Code written for 3.2 compiles unchanged against 3.6: the separate `engine.dart`, `shapes.dart`, `physics.dart` and `interactions.dart` imports, `BoundType.WrapAround`, `updatePosition` and friends, and subclasses of `Particle`, `Emitter` and `ParticlePhysics` all keep working. (3.3 and 3.4 were never published, so this is the release that follows 3.2.) Some things look or behave differently on purpose — what you may notice:
 
 - **Minimum Flutter is 3.27** (the code already needed it).
 - **Fading translucent colors.** Opacity over lifetime now multiplies a color's own alpha instead of replacing it: a 30 % white at half opacity is 15 %, where it used to jump to 50 %.
@@ -784,6 +889,15 @@ Code written for 3.2 compiles unchanged against 3.5: the separate `engine.dart`,
 - **Big scenes are batched.** 32 or more plain circles in a row are drawn from a sprite sheet in one call. They look the same; `Particles(batched: false)` draws each one individually as before.
 - **`ParticleInteraction`** is an immutable, `const` widget now; the `state` field it exposed by accident is gone. Hovering uses `hoverRadius`, which defaults to `awayRadius` (the reach it always had).
 
+From 3.5 to 3.6 nothing needs changing. What you may notice:
+
+- **Fireworks rise on rockets.** The automatic show of `ParticleEffect.fireworks()` sends every shell up from the bottom edge, so the first burst comes about half a second later. `rockets: false` is the show as it was.
+- **Off screen means off.** A `Particles` that is not being painted — scrolled out of a list, offstage — stops simulating and costs nothing. `simulateWhenHidden: true` keeps it going.
+- **No more popping into view.** A particle that starts over after its `lifetime` waits a moment at its start-of-life look; it used to start up to 15 % into its life, which skipped the beginning of a fade-in. Its `age` is slightly negative during that wait.
+- **Burst particles keep the `rotation` their factory gave them**; it used to be reset to 0. A `RadialBurst` of a single particle fires in a random direction, not always to the right.
+- **Emitters outside the canvas work.** A recycling emitter placed beyond an edge used to recycle its particles before they were ever seen.
+- **A scene that starts `paused` draws its connection lines.**
+
 See the [changelog](https://pub.dev/packages/particles_flutter/changelog) for the full list.
 
 ## For AI coding assistants
@@ -792,10 +906,11 @@ A compact, complete description of the API for language models lives at [`llms.t
 
 - Import `package:particles_flutter/particles_flutter.dart`. Minimum Flutter 3.27.
 - For a one-off celebration call `showConfetti(context)` (or `showParticleEffect(context, effect, duration: ...)`). No widget, no controller, no cleanup.
-- Prefer a `ParticleEffect.<name>()` preset when one matches the request: `snow`, `rain`, `confetti`, `fireworks`, `fire`, `hearts`, `sparkles`, `petals`, `starfield`, `shootingStars`, `fireflies`, `bubbles`, `embers`, `network`, `emoji`, `images`.
+- Prefer a `ParticleEffect.<name>()` preset when one matches the request: `snow`, `rain`, `confetti`, `fireworks`, `fire`, `smoke`, `hearts`, `sparkles`, `petals`, `starfield`, `shootingStars`, `warp`, `bokeh`, `fireflies`, `bubbles`, `embers`, `network`, `swarm`, `text`, `shape`, `trail`, `emoji`, `images`.
 - Give the effect a `child` to decorate a widget (`behind: true` for a background), or put it in a `Stack` inside `Positioned.fill`. Without a child it needs bounded constraints. It draws no background.
 - Fire confetti, fireworks, hearts or emoji inside a layout with a `BurstEmitterController` kept in `State`: `controller.trigger()` or `controller.trigger(at: offset)`.
-- For custom scenes use `Particles(particles: [...])`. Velocities are px/s, lifetimes are seconds. The list is captured once: change `key` to replace it.
+- For custom scenes use `Particles(particles: [...])`. Velocities are px/s, lifetimes are seconds. The list is live: add, remove or replace entries while it runs.
+- Pointer effects: `ParticleInteraction(mode: PointerMode.repel | attract | swirl, enableHover: true)`. Flocking: `Particles(onTick: Flock().update, ...)`. Shapes that assemble: give particles a `target` and `ParticlePhysics(spring: 40)`.
 - Burst particles need a `lifetime`. `BurstEmitter` without a controller auto-fires; with one it fires only on `trigger`.
 
 ## Contributing

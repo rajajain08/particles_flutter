@@ -94,10 +94,21 @@ const ParticleEffect.sparkles()
 const ParticleEffect.bubbles()
 const ParticleEffect.embers()
 const ParticleEffect.fire()                      // flames along the bottom edge
+const ParticleEffect.smoke()                     // rising from the bottom edge
+const ParticleEffect.smoke(origin: Alignment(0, 0.8)) // ...or a plume from one spot
+const ParticleEffect.bokeh()                     // soft out-of-focus lights
+const ParticleEffect.warp()                      // stars streaking past
+const ParticleEffect.warp(speed: 4)              // hyperspace
 const ParticleEffect.hearts()                    // a rising stream of hearts
 const ParticleEffect.network()                   // connected dots, reacts to the pointer
 const ParticleEffect.network(interactive: false) // ...or purely decorative
-const ParticleEffect.fireworks()                 // a show that runs itself
+const ParticleEffect.network(connectPointer: true) // lines from the cursor to the dots near it
+const ParticleEffect.swarm()                     // a flock that parts around the pointer
+const ParticleEffect.text(text: 'HELLO')         // a word written in particles
+const ParticleEffect.shape(icon: Icons.favorite) // an icon...
+const ParticleEffect.shape(image: AssetImage('assets/logo.png')) // ...or an image
+const ParticleEffect.trail(child: MyPage())      // sparkles behind the pointer
+const ParticleEffect.fireworks()                 // a show that runs itself, on rockets
 const ParticleEffect.confetti()                  // fires once when it appears
 const ParticleEffect.confetti(style: ConfettiStyle.burst)
 const ParticleEffect.confetti(style: ConfettiStyle.rain)
@@ -234,6 +245,13 @@ Particles(
 ## Text made of particles
 
 ```dart
+// Ready-made: flies in, parts around the pointer, morphs when `text` changes.
+ParticleEffect.text(text: word)
+```
+
+In a scene of your own, sample the points and let a spring pull each particle to one:
+
+```dart
 final points = await ParticleShapeSampler.fromText(
   'HELLO',
   style: const TextStyle(fontSize: 120, fontWeight: FontWeight.bold),
@@ -242,15 +260,62 @@ final points = await ParticleShapeSampler.fromText(
 );
 
 Particles(
+  particlePhysics: const ParticlePhysics(gravityScale: 0, spring: 40),
   particles: [
     for (final point in ParticleShapeSampler.centered(points, canvasSize))
       CircularParticle(
         radius: 1.4,
         color: Colors.white,
         velocity: Offset.zero,
-        startPosition: point,
+        target: point, // assign another later and it morphs
       ),
   ],
+)
+```
+
+## Particles that follow the pointer
+
+```dart
+Particles(
+  boundType: BoundType.wrapAround,
+  interaction: const ParticleInteraction(
+    mode: PointerMode.attract, // or swirl; the default repels
+    enableHover: true,
+    connectPointer: true,      // lines from the pointer to the particles near it
+  ),
+  particles: particles,
+)
+```
+
+## A flock
+
+```dart
+final flock = Flock(worldSize: canvasSize);
+
+Particles(
+  boundType: BoundType.wrapAround,
+  onTick: flock.update,
+  particles: [
+    for (var i = 0; i < 200; i++)
+      TriangularParticle(
+        width: 7,
+        height: 11,
+        color: Colors.white,
+        velocity: Offset.fromDirection(rng.nextDouble() * 2 * pi, 100),
+        alignToVelocity: true,
+      ),
+  ],
+)
+```
+
+## Balls that bounce and come to rest
+
+```dart
+Particles(
+  boundType: BoundType.bounce,
+  restitution: 0.7,
+  particlePhysics: const ParticlePhysics(gravityScale: 900),
+  particles: balls,
 )
 ```
 

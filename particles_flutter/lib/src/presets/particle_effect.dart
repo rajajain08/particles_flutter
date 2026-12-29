@@ -688,12 +688,20 @@ class ParticleEffect extends StatefulWidget {
   /// only where the child lets the pointer through): painted over the
   /// child they leave every tap to it.
   ///
+  /// [pointerMode] chooses what the pointer does instead of pushing —
+  /// gather the dots or stir them — and [connectPointer] joins the pointer
+  /// to the dots around it with lines of its own, the "grab" look:
+  ///
   /// ```dart
   /// const ParticleEffect.network()
+  /// const ParticleEffect.network(connectPointer: true)
+  /// const ParticleEffect.network(pointerMode: PointerMode.attract)
   /// ```
   const ParticleEffect.network({
     Key? key,
     bool interactive = true,
+    PointerMode pointerMode = PointerMode.repel,
+    bool connectPointer = false,
     Color? lineColor,
     double connectDistance = 130,
     int? count,
@@ -710,6 +718,8 @@ class ParticleEffect extends StatefulWidget {
           _EffectKind.network,
           key: key,
           interactive: interactive,
+          pointerMode: pointerMode,
+          connectPointer: connectPointer,
           lineColor: lineColor,
           connectDistance: connectDistance,
           count: count,
@@ -1173,6 +1183,8 @@ class ParticleEffect extends StatefulWidget {
     this.origin = Alignment.center,
     this.shapes,
     this.interactive = false,
+    this.pointerMode = PointerMode.repel,
+    this.connectPointer = false,
     this.lineColor,
     this.connectDistance = 130,
     this.emojis = const [],
@@ -1314,6 +1326,15 @@ class ParticleEffect extends StatefulWidget {
   /// particles of [ParticleEffect.text] and [ParticleEffect.shape], and
   /// part the flock of [ParticleEffect.swarm].
   final bool interactive;
+
+  /// What the pointer does to the dots of [ParticleEffect.network] while
+  /// it is [interactive]: push them away (the default), gather them, or
+  /// stir them.
+  final PointerMode pointerMode;
+
+  /// Whether [ParticleEffect.network] draws lines from the pointer to the
+  /// dots within [connectDistance] of it, while it is [interactive].
+  final bool connectPointer;
 
   /// Line color for [ParticleEffect.network]. `null` derives a translucent
   /// color from the first of [colors].
@@ -1729,6 +1750,8 @@ class _ParticleEffectState extends State<ParticleEffect> {
           w.imageSize,
         ),
         w.rockets,
+        w.pointerMode,
+        w.connectPointer,
         w.text,
         w.fontSize,
         w.fontWeight,
@@ -2179,10 +2202,14 @@ class _ParticleEffectState extends State<ParticleEffect> {
         strokeWidth: 1,
       ),
       interaction: widget.interactive
-          ? const ParticleInteraction(
+          ? ParticleInteraction(
               awayRadius: 140,
               enableHover: true,
-              hoverRadius: 90,
+              // Pushing is felt close by; gathering and stirring reach as
+              // far as a touch does.
+              hoverRadius: widget.pointerMode == PointerMode.repel ? 90 : 140,
+              mode: widget.pointerMode,
+              connectPointer: widget.connectPointer,
             )
           : null,
       particles: List.generate(_count(size, 1.5, 24, 220), (_) {

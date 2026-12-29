@@ -14,8 +14,8 @@
 ///   and your own images. [showConfetti] fires confetti over the whole
 ///   screen from anywhere.
 /// * **The engine** — [Particles] animates any list of [Particle]s, with
-///   edge behaviour ([BoundType]), connecting lines ([ConnectionStyle]) and
-///   expiry callbacks.
+///   edge behaviour ([BoundType]), connecting lines ([ConnectionStyle]),
+///   a per-frame hook for rules of your own and expiry callbacks.
 /// * **Shapes** — [CircularParticle], [RectangularParticle],
 ///   [RoundRectangularParticle], [TriangularParticle], [OvoidalParticle],
 ///   [ImageParticle], [PathParticle] (stars, hearts, any path),
@@ -27,7 +27,8 @@
 ///   steering, springs and [Attractor]s; [Flock] makes particles fly as a
 ///   flock.
 /// * **Interaction** — [ParticleInteraction] lets taps and the mouse push
-///   particles around.
+///   particles away, gather them or stir them ([PointerMode]), and joins
+///   the pointer to them with lines.
 /// * **Shape sampling** — [ParticleShapeSampler] turns text, icons and
 ///   images into particle positions.
 library;

@@ -1,17 +1,18 @@
 # particles_flutter
 
-> particles_flutter is a Flutter package (pub.dev) for particle effects: one-line confetti, snow, rain, fireworks, floating hearts, sparkles, petals, starfield, shooting stars, fireflies, bubbles, embers, particle-network, emoji and image effects, plus a customisable particle engine with shapes, lifetime animation, physics, emitters, bursts and touch interaction. Pure Dart/Flutter, no other dependencies, all platforms including web. BSD-2-Clause.
+> particles_flutter is a Flutter package (pub.dev) for particle effects: one-line confetti, snow, rain, fireworks, fire, smoke, floating hearts, sparkles, petals, starfield, shooting stars, warp speed, bokeh, fireflies, bubbles, embers, particle-network, flocking swarm, text and logos made of particles, cursor trail, emoji and image effects, plus a customisable particle engine with shapes, lifetime animation, physics, springs, flocking, emitters, bursts and pointer interaction (repel, attract, swirl). Pure Dart/Flutter, no other dependencies, all platforms including web. BSD-2-Clause.
 
 Install with `flutter pub add particles_flutter` and import `package:particles_flutter/particles_flutter.dart`. Requires Flutter 3.27+ (Dart 3.6+). Current version: 3.5.0.
 
 The essentials for writing code with it:
 
 - One-off celebration from anywhere: `showConfetti(context)`. It plays over the whole screen and removes itself. `showParticleEffect(context, effect, duration: ...)` does that for any effect.
-- Prefer a preset when one fits: `const ParticleEffect.snow()`, `.rain()`, `.petals()`, `.starfield()`, `.shootingStars()`, `.fireflies()`, `.sparkles()`, `.bubbles()`, `.embers()`, `.fire()`, `.hearts()`, `.network()`, `.fireworks()`, `.confetti()`, `.emoji(emojis: [...])`, `.images(images: [...])`.
+- Prefer a preset when one fits: `const ParticleEffect.snow()`, `.rain()`, `.petals()`, `.starfield()`, `.shootingStars()`, `.fireflies()`, `.sparkles()`, `.bubbles()`, `.embers()`, `.fire()`, `.smoke()`, `.bokeh()`, `.warp()`, `.hearts()`, `.network()`, `.swarm()`, `.fireworks()`, `.confetti()`, `.text(text: 'HELLO')`, `.shape(icon: ...)` / `.shape(image: ...)`, `.trail(child: page)`, `.emoji(emojis: [...])`, `.images(images: [...])`.
 - Give an effect a `child` to draw it over that widget (`behind: true` draws it underneath). Without a child it fills its parent and needs bounded constraints: put it in a `Stack` inside `Positioned.fill`. It draws no background and never blocks taps.
 - Confetti, fireworks, hearts and emoji on demand inside a layout: keep a `BurstEmitterController` in `State`, pass it as `controller:`, call `controller.trigger()` or `controller.trigger(at: offset)`. With a controller the effect waits for `trigger()`; without one it plays by itself (`autoPlay` overrides either way). `onComplete` reports the end; `controller.clear()` removes what is on screen.
 - Custom scenes: `Particles(particles: [...])`. Units are logical pixels and seconds (velocity px/s, lifetime s, rotation rad/s, gravity px/s²).
-- `Particles` reads its particle list once; give the widget a new `key` to swap the list. `particlePhysics`, `paused` and `timeScale` update live.
+- `Particles` keeps the list it was first given and reads it live: add, remove or replace entries while it runs; give the widget a new `key` to swap in a different list. `particlePhysics`, `paused` and `timeScale` update live.
+- Pointer: `Particles(interaction: const ParticleInteraction(mode: PointerMode.attract, enableHover: true))` (`repel` is the default, `swirl` stirs; `connectPointer: true` draws lines to the pointer). Flocking: `Particles(onTick: Flock().update, ...)`. Particles that form a shape: give each a `target` and use `ParticlePhysics(gravityScale: 0, spring: 40)`. Bounces that settle: `boundType: BoundType.bounce, restitution: 0.7`.
 - A `GestureDetector` wrapped around particles needs `behavior: HitTestBehavior.opaque`, because the particle canvas lets pointer events through.
 
 ## Docs
