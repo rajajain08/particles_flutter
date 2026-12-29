@@ -1,0 +1,8 @@
+{
+  "name": "particles-flutter-demo",
+  "private": true,
+  "description": "Not a Node project: this file only tells Vercel which Node.js version to run the demo-site build with. The build itself is scripts/build_flutter_web.sh.",
+  "engines": {
+    "node": "24.x"
+  }
+}
