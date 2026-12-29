@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation and examples
+    url: https://pub.dev/packages/particles_flutter
+    about: The README covers every effect and option, with copy-paste examples.
+  - name: Live playground
+    url: https://particles-flutter.vercel.app
+    about: Try every effect in the browser and copy the code for what you see.

@@ -793,7 +793,7 @@ A compact, complete description of the API for language models lives at [`llms.t
 
 ## Contributing
 
-Bug reports and pull requests are welcome: [issues](https://github.com/rajajain08/particles_flutter/issues) · [pull requests](https://github.com/rajajain08/particles_flutter/pulls).
+Bug reports and pull requests are welcome: [issues](https://github.com/rajajain08/particles_flutter/issues) · [pull requests](https://github.com/rajajain08/particles_flutter/pulls) · [how to contribute](https://github.com/rajajain08/particles_flutter/blob/master/CONTRIBUTING.md).
 
 ```sh
 flutter test                              # the test suite

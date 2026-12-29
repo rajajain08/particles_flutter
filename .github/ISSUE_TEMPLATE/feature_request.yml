@@ -1,0 +1,22 @@
+name: Feature request
+description: An effect, option or behaviour you would like the package to have
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to build?
+      description: The screen or effect you have in mind. A link, a sketch or a video of something similar helps.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What is in the way today?
+      description: What you tried with the current API and where it fell short.
+  - type: textarea
+    id: idea
+    attributes:
+      label: How might it look in code?
+      description: Optional. The call you wish you could write.
+      render: dart

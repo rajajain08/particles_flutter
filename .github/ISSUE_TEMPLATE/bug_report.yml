@@ -1,0 +1,52 @@
+name: Bug report
+description: Something in particles_flutter does not work the way it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you see, and what you expected to see instead.
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Code that shows it
+      description: The smallest widget that reproduces the problem. A complete `main.dart` is ideal.
+      render: dart
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: particles_flutter version
+      placeholder: "3.5.0"
+    validations:
+      required: true
+  - type: textarea
+    id: flutter
+    attributes:
+      label: Output of `flutter --version`
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where it happens
+      multiple: true
+      options:
+        - Android
+        - iOS
+        - Web
+        - macOS
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Device model, a screenshot or recording, whether `Particles.batchingEnabled = false` changes anything.
