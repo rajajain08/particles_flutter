@@ -41,6 +41,18 @@ gif shooting_stars 20 48
 gif confetti_shapes 20 128
 gif confetti_rain 20 128
 gif fire 12 56
+gif text 20 48
+gif text_morph 20 96
+gif text_pointer 20 48
+gif shape 20 96
+gif shape_image 20 96
+gif swarm 20 64
+gif bokeh 15 128
+gif smoke 15 48
+gif smoke_plume 15 48
+gif warp 20 48
+gif warp_accelerating 20 48
+gif trail 20 96
 
 # Hero: six effects in a 3x2 grid, looping. Every input is cut to the same
 # length so the palette pass sees a finite stream.

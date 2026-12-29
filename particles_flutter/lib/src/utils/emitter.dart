@@ -205,6 +205,7 @@ class Emitter {
     bool enableTrails = false,
     BurstEmitterController? controller,
     int maxPoolSize = 500,
+    void Function(Particle particle)? onParticleExpired,
   }) {
     return BurstEmitter(
       position: position,
@@ -220,6 +221,7 @@ class Emitter {
       enableTrails: enableTrails,
       controller: controller,
       maxPoolSize: maxPoolSize,
+      onParticleExpired: onParticleExpired,
     );
   }
 }

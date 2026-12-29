@@ -28,6 +28,13 @@ void main() {
     'shootingStars',
     'images',
     'fire',
+    'text',
+    'shape',
+    'swarm',
+    'bokeh',
+    'smoke',
+    'warp',
+    'trail',
   ];
 
   const publicClasses = [

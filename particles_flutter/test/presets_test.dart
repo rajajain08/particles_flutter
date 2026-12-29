@@ -43,6 +43,13 @@ void main() {
     'petals': const ParticleEffect.petals(wind: 30),
     'shooting stars': const ParticleEffect.shootingStars(),
     'fire': const ParticleEffect.fire(),
+    'fireworks with rockets': const ParticleEffect.fireworks(rockets: true),
+    'fireworks without rockets': const ParticleEffect.fireworks(rockets: false),
+    'swarm': const ParticleEffect.swarm(),
+    'bokeh': const ParticleEffect.bokeh(),
+    'smoke': const ParticleEffect.smoke(),
+    'smoke from a point': const ParticleEffect.smoke(origin: Alignment(0, 0.4)),
+    'warp': const ParticleEffect.warp(),
   };
 
   for (final MapEntry(key: name, value: effect) in everyEffect.entries) {

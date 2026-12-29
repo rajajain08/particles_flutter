@@ -325,8 +325,11 @@ class _ParticleOverlayHostState extends State<_ParticleOverlayHost>
 
   @override
   Widget build(BuildContext context) {
+    // An effect never takes a pointer event. One that follows the pointer
+    // has to see it go by, though, and lets everything through by itself.
     return Positioned.fill(
       child: IgnorePointer(
+        ignoring: !widget.effect._followsPointer,
         child: FadeTransition(
           opacity: _fade,
           child: _OverlayHooks(

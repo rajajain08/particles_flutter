@@ -18,9 +18,14 @@ import 'package:particles_flutter/src/utils/bound_type.dart';
 import 'package:particles_flutter/src/utils/burst_emitter.dart';
 import 'package:particles_flutter/src/utils/burst_pattern.dart';
 import 'package:particles_flutter/src/utils/emitter.dart';
+import 'package:particles_flutter/src/utils/flocking.dart';
 import 'package:particles_flutter/src/utils/interactivity.dart';
 import 'package:particles_flutter/src/utils/particle_physics.dart';
 
+part 'effect_ambient.dart';
+part 'effect_fireworks.dart';
+part 'effect_shape.dart';
+part 'effect_trail.dart';
 part 'particle_overlay.dart';
 
 /// How [ParticleEffect.confetti] launches its paper.
@@ -54,12 +59,21 @@ enum _EffectKind {
   network,
   emoji,
   images,
+  text,
+  shape,
+  swarm,
+  bokeh,
+  smoke,
+  warp,
+  trail,
 }
 
 /// Ready-made particle effects in one line: snow, rain, confetti, fireworks,
-/// fire, a starfield, shooting stars, fireflies, sparkles, bubbles, embers,
-/// petals, hearts, a connected particle network, floating emoji and your
-/// own images.
+/// fire, smoke, a starfield, shooting stars, a warp-speed star tunnel,
+/// fireflies, sparkles, bokeh lights, bubbles, embers, petals, hearts, a
+/// connected particle network, a flock of birds, text and shapes made of
+/// particles, a sparkling pointer trail, floating emoji and your own
+/// images.
 ///
 /// Wrap any widget to decorate it — the effect is drawn over the [child]
 /// and never blocks its taps:
@@ -89,7 +103,9 @@ enum _EffectKind {
 ///
 /// Effects never absorb pointer events (except a [ParticleEffect.network]
 /// that is not wrapped around a child, which reacts to the pointer unless
-/// `interactive: false`), so widgets underneath stay tappable.
+/// `interactive: false`), so widgets underneath stay tappable. The effects
+/// that follow the pointer — [ParticleEffect.text], [ParticleEffect.shape],
+/// [ParticleEffect.swarm] and [ParticleEffect.trail] — only watch it go by.
 ///
 /// ## Confetti and fireworks on demand
 ///
@@ -603,14 +619,23 @@ class ParticleEffect extends StatefulWidget {
           behind: behind,
         );
 
-  /// A fireworks show: shells burst at random points in the upper part of
-  /// the canvas, in a different color each time.
+  /// A fireworks show: rockets climb from the bottom edge and burst at
+  /// random points in the upper part of the canvas, in a different color
+  /// each time.
   ///
   /// On its own the show runs by itself. Pass a [controller] to launch
   /// shells yourself instead: `controller.trigger()` fires one at a random
   /// spot, `controller.trigger(at: point)` fires one exactly there (e.g.
   /// where the user tapped). For a running show *and* shells on demand,
   /// pass a controller and `autoPlay: true`.
+  ///
+  /// [rockets] says whether a shell is carried up by a rocket with a short
+  /// trail, bursting where the rocket burns out. Left alone, the show
+  /// launches rockets and a shell fired through the [controller] bursts at
+  /// once, so that a tap is answered straight away. `rockets: true` sends a
+  /// rocket for those too: it flies to the point given to `trigger(at:)`
+  /// and bursts exactly there, a little under a second later.
+  /// `rockets: false` has every shell simply appear in the sky.
   ///
   /// [count] is the number of sparks per shell. Without the automatic show,
   /// [onComplete] is called when the last spark of a shell has gone.
@@ -622,6 +647,7 @@ class ParticleEffect extends StatefulWidget {
     Key? key,
     BurstEmitterController? controller,
     bool? autoPlay,
+    bool? rockets,
     VoidCallback? onComplete,
     int? count,
     List<Color>? colors,
@@ -638,6 +664,7 @@ class ParticleEffect extends StatefulWidget {
           key: key,
           controller: controller,
           autoPlay: autoPlay ?? controller == null,
+          rockets: rockets,
           onComplete: onComplete,
           count: count,
           colors: colors,
@@ -794,6 +821,336 @@ class ParticleEffect extends StatefulWidget {
           behind: behind,
         );
 
+  /// A word or a short line written in particles. They fly in from all
+  /// over the canvas, settle on the letters and hold them, shimmering very
+  /// slightly; the pointer or a finger scatters the ones it comes near, and
+  /// they flow back when it has gone. Use it for a hero title, a splash
+  /// screen, a countdown, a "thank you".
+  ///
+  /// When [text] changes, the same particles rearrange themselves into the
+  /// new word — nothing restarts, so a counter or a rotating headline
+  /// morphs from one value to the next.
+  ///
+  /// The letters are as large as fits the widget unless [fontSize] sets
+  /// their size. [fontWeight] (bold by default: heavy letters hold more
+  /// particles), [fontFamily] and [textStyle] choose the typeface, which is
+  /// the platform's default font otherwise, and [alignment] places the word
+  /// in the widget. [colors] run through the word from left to right as a
+  /// gradient. `interactive: false` makes the particles ignore the pointer.
+  ///
+  /// [count] is the number of particles the word is made of; by default it
+  /// follows the size of the letters. Nothing is drawn for the instant it
+  /// takes to turn the text into points.
+  ///
+  /// ```dart
+  /// const ParticleEffect.text(text: 'HELLO')
+  /// ```
+  const ParticleEffect.text({
+    Key? key,
+    required String text,
+    double? fontSize,
+    FontWeight? fontWeight,
+    String? fontFamily,
+    TextStyle? textStyle,
+    Alignment alignment = Alignment.center,
+    bool interactive = true,
+    int? count,
+    List<Color>? colors,
+    double speed = 1,
+    double scale = 1,
+    bool paused = false,
+    int? seed,
+    double? width,
+    double? height,
+    Widget? child,
+    bool behind = false,
+  }) : this._(
+          _EffectKind.text,
+          key: key,
+          text: text,
+          fontSize: fontSize,
+          fontWeight: fontWeight,
+          fontFamily: fontFamily,
+          textStyle: textStyle,
+          alignment: alignment,
+          interactive: interactive,
+          count: count,
+          colors: colors,
+          speed: speed,
+          scale: scale,
+          paused: paused,
+          seed: seed,
+          width: width,
+          height: height,
+          child: child,
+          behind: behind,
+        );
+
+  /// An icon or an image drawn in particles, which behave as in
+  /// [ParticleEffect.text]: they fly in, hold the shape, scatter from the
+  /// pointer and flow back, and rearrange themselves when the [icon] or
+  /// [image] changes. Use it for a logo reveal, a mascot, a big status
+  /// icon.
+  ///
+  /// Give either an [icon] (any `IconData`) or an [image] (any
+  /// [ImageProvider]; its transparent parts stay empty). An image keeps
+  /// its own colors unless [colors] is given; an icon takes [colors], as a
+  /// gradient from left to right.
+  ///
+  /// [size] is the height of the icon, or the longer side of the image, in
+  /// logical pixels; left out, the shape is as large as fits the widget
+  /// comfortably. [alignment] places it. [count] is the number of
+  /// particles; by default it follows the size of the shape.
+  ///
+  /// ```dart
+  /// const ParticleEffect.shape(icon: Icons.favorite)
+  ///
+  /// const ParticleEffect.shape(image: AssetImage('assets/logo.png'))
+  /// ```
+  const ParticleEffect.shape({
+    Key? key,
+    IconData? icon,
+    ImageProvider? image,
+    double? size,
+    Alignment alignment = Alignment.center,
+    bool interactive = true,
+    int? count,
+    List<Color>? colors,
+    double speed = 1,
+    double scale = 1,
+    bool paused = false,
+    int? seed,
+    double? width,
+    double? height,
+    Widget? child,
+    bool behind = false,
+  }) : this._(
+          _EffectKind.shape,
+          key: key,
+          icon: icon,
+          image: image,
+          shapeSize: size,
+          alignment: alignment,
+          interactive: interactive,
+          count: count,
+          colors: colors,
+          speed: speed,
+          scale: scale,
+          paused: paused,
+          seed: seed,
+          width: width,
+          height: height,
+          child: child,
+          behind: behind,
+        );
+
+  /// A flock: small darts that fly in groups, turn together, split up and
+  /// find each other again — starlings at dusk, a shoal of fish. They leave
+  /// by one edge and come back by the opposite one, and part around the
+  /// pointer (unless `interactive: false`). A lively background that never
+  /// repeats.
+  ///
+  /// The flocking itself is the public [Flock] class; use it with
+  /// [Particles] for a flock of your own shapes and rules.
+  ///
+  /// ```dart
+  /// const ParticleEffect.swarm()
+  /// ```
+  const ParticleEffect.swarm({
+    Key? key,
+    bool interactive = true,
+    int? count,
+    List<Color>? colors,
+    double speed = 1,
+    double scale = 1,
+    bool paused = false,
+    int? seed,
+    double? width,
+    double? height,
+    Widget? child,
+    bool behind = false,
+  }) : this._(
+          _EffectKind.swarm,
+          key: key,
+          interactive: interactive,
+          count: count,
+          colors: colors,
+          speed: speed,
+          scale: scale,
+          paused: paused,
+          seed: seed,
+          width: width,
+          height: height,
+          child: child,
+          behind: behind,
+        );
+
+  /// Bokeh: large, soft, out-of-focus lights that drift slowly and glow
+  /// brighter and dimmer, adding up where they overlap. A calm, premium
+  /// background for a login page, a paywall, a music player. Made for dark
+  /// backgrounds.
+  ///
+  /// ```dart
+  /// const ParticleEffect.bokeh()
+  /// ```
+  const ParticleEffect.bokeh({
+    Key? key,
+    int? count,
+    List<Color>? colors,
+    double speed = 1,
+    double scale = 1,
+    bool paused = false,
+    int? seed,
+    double? width,
+    double? height,
+    Widget? child,
+    bool behind = false,
+  }) : this._(
+          _EffectKind.bokeh,
+          key: key,
+          count: count,
+          colors: colors,
+          speed: speed,
+          scale: scale,
+          paused: paused,
+          seed: seed,
+          width: width,
+          height: height,
+          child: child,
+          behind: behind,
+        );
+
+  /// Smoke: soft grey puffs that rise, spread out and fade as they climb,
+  /// leaning a little to one side. It is painted normally, not as light,
+  /// so it shows on dark and on light backgrounds alike.
+  ///
+  /// Left alone, the smoke rises from the whole bottom edge. Give an
+  /// [origin] for a plume from one spot instead — a chimney, a candle that
+  /// has just been blown out, a cup of coffee — and [spread] for how wide
+  /// that spot is, as a fraction of the widget's width. [wind] is the
+  /// sideways drift in px/s (negative drifts left).
+  ///
+  /// ```dart
+  /// const ParticleEffect.smoke()
+  ///
+  /// // A plume from a point a third of the way up.
+  /// const ParticleEffect.smoke(origin: Alignment(0, 0.3))
+  /// ```
+  const ParticleEffect.smoke({
+    Key? key,
+    Alignment? origin,
+    double? spread,
+    double wind = 12,
+    int? count,
+    List<Color>? colors,
+    double speed = 1,
+    double scale = 1,
+    bool paused = false,
+    int? seed,
+    double? width,
+    double? height,
+    Widget? child,
+    bool behind = false,
+  }) : this._(
+          _EffectKind.smoke,
+          key: key,
+          origin: origin ?? Alignment.bottomCenter,
+          spread: spread ?? (origin == null ? 1 : 0.12),
+          wind: wind,
+          count: count,
+          colors: colors,
+          speed: speed,
+          scale: scale,
+          paused: paused,
+          seed: seed,
+          width: width,
+          height: height,
+          child: child,
+          behind: behind,
+        );
+
+  /// The jump to light speed: stars streak outward from a point, slow and
+  /// faint near it, fast and bright toward the edges, each drawing a trail.
+  /// A loading screen, a launch, a "here we go".
+  ///
+  /// [speed] is how fast the ship flies: around `0.3` the stars drift by as
+  /// dots, at `1` they are short streaks and from `3` up they are the long
+  /// lines of hyperspace. A change of [speed] is eased in, so raising it
+  /// feels like accelerating. [origin] is the point the stars come from.
+  ///
+  /// ```dart
+  /// const ParticleEffect.warp()
+  /// ```
+  const ParticleEffect.warp({
+    Key? key,
+    Alignment origin = Alignment.center,
+    int? count,
+    List<Color>? colors,
+    double speed = 1,
+    double scale = 1,
+    bool paused = false,
+    int? seed,
+    double? width,
+    double? height,
+    Widget? child,
+    bool behind = false,
+  }) : this._(
+          _EffectKind.warp,
+          key: key,
+          origin: origin,
+          count: count,
+          colors: colors,
+          speed: speed,
+          scale: scale,
+          paused: paused,
+          seed: seed,
+          width: width,
+          height: height,
+          child: child,
+          behind: behind,
+        );
+
+  /// A sparkling trail behind the pointer or a finger: glints and glowing
+  /// dust appear where it moves and fade behind it — a magic cursor, a
+  /// wand, drawing with light. Nothing is drawn (and no frame is scheduled)
+  /// while the pointer rests.
+  ///
+  /// The effect only watches the pointer: every tap, drag and scroll still
+  /// reaches the widgets under it, so it can cover a whole page. Wrap the
+  /// page with it, or lay it over the page in a [Stack].
+  ///
+  /// [count] is how many glints can be on screen at once.
+  ///
+  /// ```dart
+  /// ParticleEffect.trail(child: MyPage())
+  /// ```
+  const ParticleEffect.trail({
+    Key? key,
+    int? count,
+    List<Color>? colors,
+    double speed = 1,
+    double scale = 1,
+    bool paused = false,
+    int? seed,
+    double? width,
+    double? height,
+    Widget? child,
+    bool behind = false,
+  }) : this._(
+          _EffectKind.trail,
+          key: key,
+          count: count,
+          colors: colors,
+          speed: speed,
+          scale: scale,
+          paused: paused,
+          seed: seed,
+          width: width,
+          height: height,
+          child: child,
+          behind: behind,
+        );
+
   const ParticleEffect._(
     this._kind, {
     super.key,
@@ -823,24 +1180,56 @@ class ParticleEffect extends StatefulWidget {
     this.textStyle,
     this.images = const [],
     this.imageSize = 28,
+    this.rockets,
+    this.text = '',
+    this.fontSize,
+    this.fontWeight,
+    this.fontFamily,
+    this.alignment = Alignment.center,
+    this.icon,
+    this.image,
+    this.shapeSize,
+    this.spread = 1,
   })  : assert(count == null || count >= 0, 'count cannot be negative'),
-        assert(popCount >= 0, 'popCount cannot be negative');
+        assert(popCount >= 0, 'popCount cannot be negative'),
+        assert(fontSize == null || fontSize > 0, 'fontSize must be positive'),
+        assert(shapeSize == null || shapeSize > 0, 'size must be positive'),
+        assert(spread >= 0, 'spread cannot be negative'),
+        assert(
+          _kind != _EffectKind.shape || (icon == null) != (image == null),
+          'ParticleEffect.shape needs either an icon or an image',
+        );
 
   final _EffectKind _kind;
 
+  /// Whether the effect watches the pointer go by (without taking any of
+  /// its events).
+  bool get _followsPointer => switch (_kind) {
+        _EffectKind.trail => true,
+        _EffectKind.text ||
+        _EffectKind.shape ||
+        _EffectKind.swarm =>
+          interactive,
+        _ => false,
+      };
+
   /// Number of particles. For [ParticleEffect.confetti] it is the number of
-  /// pieces per volley, for [ParticleEffect.fireworks] the sparks per shell.
-  /// `null` picks a count that suits the size of the widget.
+  /// pieces per volley, for [ParticleEffect.fireworks] the sparks per shell,
+  /// for [ParticleEffect.trail] the glints that can be on screen at once.
+  /// `null` picks a count that suits the size of the widget (or, for
+  /// [ParticleEffect.text] and [ParticleEffect.shape], of the shape).
   final int? count;
 
   /// Colors to pick from. `null` uses the effect's default palette.
   final List<Color>? colors;
 
-  /// Sideways push in px/s for [ParticleEffect.snow], [ParticleEffect.rain]
-  /// and [ParticleEffect.petals]. Negative blows to the left.
+  /// Sideways push in px/s for [ParticleEffect.snow], [ParticleEffect.rain],
+  /// [ParticleEffect.petals] and [ParticleEffect.smoke]. Negative blows to
+  /// the left.
   final double wind;
 
-  /// Time multiplier: `0.5` plays at half speed, `2` at double speed.
+  /// Time multiplier: `0.5` plays at half speed, `2` at double speed. For
+  /// [ParticleEffect.warp] it is how fast the stars fly.
   final double speed;
 
   /// Particle size multiplier.
@@ -902,14 +1291,16 @@ class ParticleEffect extends StatefulWidget {
   /// How [ParticleEffect.confetti] launches. See [ConfettiStyle].
   final ConfettiStyle style;
 
-  /// Where a [ConfettiStyle.burst] pops, as an alignment within the widget.
+  /// Where a [ConfettiStyle.burst] pops, where [ParticleEffect.smoke] rises
+  /// from and where the stars of [ParticleEffect.warp] come from, as an
+  /// alignment within the widget.
   final Alignment origin;
 
   /// Shapes for [ParticleEffect.confetti] to cut its paper into instead of
   /// rectangles; every piece picks one at random. The paths must be
   /// centered on the origin — `ParticlePaths` has stars, hearts and more.
-  /// The list is read when the effect starts; give the effect a new [Key]
-  /// to swap it for other shapes later.
+  /// The list can be built inline in `build`: the next volley is cut into
+  /// other shapes only when the shapes themselves are different.
   ///
   /// ```dart
   /// ParticleEffect.confetti(
@@ -918,8 +1309,10 @@ class ParticleEffect extends StatefulWidget {
   /// ```
   final List<Path>? shapes;
 
-  /// Whether taps and the mouse cursor push the dots of
-  /// [ParticleEffect.network] around.
+  /// Whether the pointer moves the particles: taps and the mouse cursor
+  /// push the dots of [ParticleEffect.network] around, scatter the
+  /// particles of [ParticleEffect.text] and [ParticleEffect.shape], and
+  /// part the flock of [ParticleEffect.swarm].
   final bool interactive;
 
   /// Line color for [ParticleEffect.network]. `null` derives a translucent
@@ -938,7 +1331,9 @@ class ParticleEffect extends StatefulWidget {
   final bool rising;
 
   /// Text style merged into every [ParticleEffect.emoji] glyph — use it to
-  /// pick a font family or weight.
+  /// pick a font family or weight. For [ParticleEffect.text] it supplies
+  /// whatever [fontSize], [fontWeight] and [fontFamily] leave open: letter
+  /// spacing, italics, a font from a package. (Its color is not used.)
   final TextStyle? textStyle;
 
   /// The images [ParticleEffect.images] draws, picked at random.
@@ -947,6 +1342,50 @@ class ParticleEffect extends StatefulWidget {
   /// Length in logical pixels of the longer side of a
   /// [ParticleEffect.images] particle, before [scale].
   final double imageSize;
+
+  /// Whether a shell of [ParticleEffect.fireworks] is carried up from the
+  /// bottom edge by a rocket and bursts where the rocket burns out.
+  ///
+  /// `null` (the default) launches rockets in the automatic show and lets
+  /// shells fired through the [controller] burst at once. `true` sends a
+  /// rocket for every shell, `false` for none.
+  final bool? rockets;
+
+  /// The word or short line [ParticleEffect.text] writes in particles. A
+  /// `\n` starts a new line.
+  final String text;
+
+  /// Font size of [ParticleEffect.text] in logical pixels. `null` makes
+  /// the text as large as fits the widget.
+  final double? fontSize;
+
+  /// Font weight of [ParticleEffect.text]. `null` uses the weight of
+  /// [textStyle], or a heavy bold.
+  final FontWeight? fontWeight;
+
+  /// Font family of [ParticleEffect.text]. `null` uses the family of
+  /// [textStyle], or the platform's default font.
+  final String? fontFamily;
+
+  /// Where the text of [ParticleEffect.text] or the shape of
+  /// [ParticleEffect.shape] sits in the widget.
+  final Alignment alignment;
+
+  /// The icon [ParticleEffect.shape] draws in particles.
+  final IconData? icon;
+
+  /// The image [ParticleEffect.shape] draws in particles.
+  final ImageProvider? image;
+
+  /// Size of [ParticleEffect.shape] in logical pixels: the height of the
+  /// icon, or the longer side of the image. `null` makes the shape as
+  /// large as fits the widget comfortably.
+  final double? shapeSize;
+
+  /// How wide the source of [ParticleEffect.smoke] is, as a fraction of
+  /// the widget's width: `1` is a bed of smoke along a whole edge, `0.1` a
+  /// chimney.
+  final double spread;
 
   @override
   State<ParticleEffect> createState() => _ParticleEffectState();
@@ -965,6 +1404,11 @@ class _Scene {
     this.interaction,
     this.clipBehavior = Clip.none,
     this.blendMode = BlendMode.srcOver,
+    this.onTick,
+    this.onPointer,
+    this.adapt,
+    this.ownsSpeed = false,
+    this.restsWhenIdle = false,
   });
 
   final List<Particle> particles;
@@ -977,6 +1421,43 @@ class _Scene {
   final ParticleInteraction? interaction;
   final Clip clipBehavior;
   final BlendMode blendMode;
+
+  /// Runs once a frame, after the engine has moved the particles.
+  final void Function(List<Particle> particles, double deltaTime)? onTick;
+
+  /// Told when the pointer moves over the effect: where it was (`null`
+  /// when it has only just arrived) and where it is now.
+  final void Function(Offset? from, Offset to)? onPointer;
+
+  /// How the scene takes a changed option or canvas, when it knows better
+  /// than the general way of [_ParticleEffectState._adapt].
+  final _Scene Function(Size size)? adapt;
+
+  /// Whether the scene applies [ParticleEffect.speed] itself. The engine
+  /// then keeps running at its own pace.
+  final bool ownsSpeed;
+
+  /// Whether the engine may stop altogether while the scene has nothing
+  /// to show (and is woken by the pointer).
+  final bool restsWhenIdle;
+
+  /// This scene, drawing [list] instead of its own particles.
+  _Scene withParticles(List<Particle> list) => _Scene(
+        particles: list,
+        boundType: boundType,
+        physics: physics,
+        bursts: bursts,
+        connectDots: connectDots,
+        connectionStyle: connectionStyle,
+        interaction: interaction,
+        clipBehavior: clipBehavior,
+        blendMode: blendMode,
+        onTick: onTick,
+        onPointer: onPointer,
+        adapt: adapt,
+        ownsSpeed: ownsSpeed,
+        restsWhenIdle: restsWhenIdle,
+      );
 }
 
 class _ParticleEffectState extends State<ParticleEffect> {
@@ -1002,6 +1483,39 @@ class _ParticleEffectState extends State<ParticleEffect> {
   int _imageRequest = 0;
   bool _imagesRequested = false;
 
+  /// The size of the canvas right now, for the scenes that steer their
+  /// particles every frame.
+  Size _canvas = Size.zero;
+
+  /// Where the pointer is over the effect, or `null` when it is not. Only
+  /// followed by the effects that react to it.
+  Offset? _pointer;
+
+  /// Where the pointer has been pressed since the last frame.
+  final List<Offset> _presses = [];
+
+  /// The finger (or pressed mouse button) the effect is following. A
+  /// second finger is left alone, or the effect would jump between them.
+  int? _contact;
+
+  /// The points of a [ParticleEffect.text] or [ParticleEffect.shape] and
+  /// the particles sitting on them.
+  _ShapeAssembly? _assembly;
+
+  /// Where each rocket of [ParticleEffect.fireworks] took off and where it
+  /// is going.
+  final Expando<_Flight> _flights = Expando<_Flight>();
+
+  /// How fast the stars of [ParticleEffect.warp] fly at the moment; it
+  /// eases toward [ParticleEffect.speed].
+  double _warpSpeed = 0;
+
+  /// Whether a scene that rests when idle has nothing to show.
+  bool _resting = true;
+
+  bool get _isFormed =>
+      widget._kind == _EffectKind.text || widget._kind == _EffectKind.shape;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -1013,9 +1527,20 @@ class _ParticleEffectState extends State<ParticleEffect> {
   @override
   void didUpdateWidget(ParticleEffect oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget._kind != widget._kind) {
+      _assembly?.dispose();
+      _assembly = null;
+      _warpSpeed = 0;
+      _resting = true;
+    }
     if (oldWidget._kind != widget._kind || oldWidget.seed != widget.seed) {
       // A different effect, or a different roll of the dice: start over.
       _restart();
+    }
+    if (!widget._followsPointer) {
+      _pointer = null;
+      _contact = null;
+      _presses.clear();
     }
     // Any other option that changed is picked up in build, where the scene
     // is adapted in place instead of being restarted.
@@ -1035,6 +1560,7 @@ class _ParticleEffectState extends State<ParticleEffect> {
   void _restart() {
     _scene = null;
     _autoPlayed = false;
+    _resting = true;
     _generation++;
   }
 
@@ -1042,7 +1568,87 @@ class _ParticleEffectState extends State<ParticleEffect> {
   void dispose() {
     _imageRequest++;
     _disposeImages();
+    _assembly?.dispose();
+    _assembly = null;
     super.dispose();
+  }
+
+  // --- The pointer ---------------------------------------------------------
+
+  /// Lets the effect see the pointer over [child] without taking anything
+  /// from it: every event still reaches whatever is under the effect.
+  Widget _watchPointer(Widget child) {
+    return MouseRegion(
+      hitTestBehavior: HitTestBehavior.translucent,
+      onExit: (_) => _pointerGone(),
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerHover: (event) {
+          if (_contact == null) _pointerMoved(event.localPosition);
+        },
+        onPointerDown: (event) {
+          _contact ??= event.pointer;
+          if (event.pointer == _contact) _pointerPressed(event.localPosition);
+        },
+        onPointerMove: (event) {
+          if (event.pointer == _contact) _pointerMoved(event.localPosition);
+        },
+        onPointerUp: (event) {
+          if (event.pointer != _contact) return;
+          _contact = null;
+          // A mouse is still there after a click; a finger is not.
+          if (event.kind != ui.PointerDeviceKind.mouse) _pointerGone();
+        },
+        onPointerCancel: (event) {
+          if (event.pointer != _contact) return;
+          _contact = null;
+          _pointerGone();
+        },
+        child: child,
+      ),
+    );
+  }
+
+  void _pointerMoved(Offset position) {
+    // A pointer that went down on the effect is followed wherever it is
+    // dragged; once it is outside, it has left.
+    final box = context.size;
+    if (box != null && !(Offset.zero & box).contains(position)) {
+      _pointerGone();
+      return;
+    }
+    final from = _pointer;
+    _pointer = position;
+    final scene = _scene;
+    // A paused effect takes no notice (and must not save up what the
+    // pointer did for later).
+    if (scene == null || widget.paused) return;
+    scene.onPointer?.call(from, position);
+    _wake(scene);
+  }
+
+  void _pointerPressed(Offset position) {
+    if (_isFormed && !widget.paused && _presses.length < 8) {
+      _presses.add(position);
+    }
+    _pointerMoved(position);
+  }
+
+  void _pointerGone() => _pointer = null;
+
+  /// Starts the engine of a scene that was resting — if the pointer has
+  /// given it something to do. (Woken for nothing, it would never be told
+  /// that it had finished, and would go on asking for frames.)
+  void _wake(_Scene scene) {
+    if (!scene.restsWhenIdle || !_resting || !mounted) return;
+    if (scene.bursts.every((burst) => burst.isIdle)) return;
+    setState(() => _resting = false);
+  }
+
+  /// A word or a shape has been turned into points (or has changed):
+  /// build with it.
+  void _formChanged() {
+    if (mounted) setState(() {});
   }
 
   void _disposeImages() {
@@ -1100,29 +1706,73 @@ class _ParticleEffectState extends State<ParticleEffect> {
   /// The parts of the configuration that are baked into the scene.
   /// [ParticleEffect.speed] and [ParticleEffect.paused] are applied live.
   static int _configOf(ParticleEffect w) => Object.hash(
-        w._kind,
-        w.count,
-        w.colors == null ? null : Object.hashAll(w.colors!),
-        w.wind,
-        w.scale,
-        w.seed,
-        w.controller,
-        w.autoPlay,
-        w.style,
-        w.origin,
-        // Paths have no value equality, and a list built inline in build
-        // is a new one every time: only its length can say it changed.
-        w.shapes?.length,
-        w.popCount,
-        w.interactive,
-        w.lineColor,
-        w.connectDistance,
-        Object.hashAll(w.emojis),
-        w.rising,
-        w.textStyle,
-        Object.hashAll(w.images),
-        w.imageSize,
+        Object.hash(
+          w._kind,
+          w.count,
+          w.colors == null ? null : Object.hashAll(w.colors!),
+          w.wind,
+          w.scale,
+          w.seed,
+          w.controller,
+          w.autoPlay,
+          w.style,
+          w.origin,
+          w.shapes == null ? null : Object.hashAll(w.shapes!.map(_outlineOf)),
+          w.popCount,
+          w.interactive,
+          w.lineColor,
+          w.connectDistance,
+          Object.hashAll(w.emojis),
+          w.rising,
+          w.textStyle,
+          Object.hashAll(w.images),
+          w.imageSize,
+        ),
+        w.rockets,
+        w.text,
+        w.fontSize,
+        w.fontWeight,
+        w.fontFamily,
+        w.alignment,
+        w.icon,
+        w.image,
+        w.shapeSize,
+        w.spread,
       );
+
+  /// A number that is the same for two paths that draw the same outline
+  /// and (as good as always) different for two that do not.
+  ///
+  /// Paths have no value equality, and a list of them built inline in
+  /// `build` holds new ones every time, so this is what says whether
+  /// [ParticleEffect.shapes] really changed: the box around the path, and
+  /// for every contour its length, whether it is closed and where a few
+  /// points along it are.
+  static int _outlineOf(Path path) {
+    final known = _outlines[path];
+    if (known != null) return known;
+    final bounds = path.getBounds();
+    var hash = Object.hash(
+      bounds.left,
+      bounds.top,
+      bounds.right,
+      bounds.bottom,
+      path.fillType,
+    );
+    for (final contour in path.computeMetrics()) {
+      final length = contour.length;
+      hash = Object.hash(hash, length, contour.isClosed);
+      for (final fraction in const [0.0, 0.19, 0.43, 0.71]) {
+        final at = contour.getTangentForOffset(length * fraction)?.position;
+        hash = Object.hash(hash, at?.dx, at?.dy);
+      }
+    }
+    return _outlines[path] = hash;
+  }
+
+  /// Outlines already measured, so that a path which is kept around is
+  /// measured once.
+  static final Expando<int> _outlines = Expando<int>();
 
   _Scene _build(Size size) {
     _rng = widget.seed == null ? Random() : Random(widget.seed);
@@ -1159,6 +1809,19 @@ class _ParticleEffectState extends State<ParticleEffect> {
         return _shootingStars(size);
       case _EffectKind.images:
         return _imageDrift(size);
+      case _EffectKind.text:
+      case _EffectKind.shape:
+        return _formed(size, flyIn: true);
+      case _EffectKind.swarm:
+        return _swarm(size);
+      case _EffectKind.bokeh:
+        return _bokeh(size);
+      case _EffectKind.smoke:
+        return _smoke(size);
+      case _EffectKind.warp:
+        return _warp(size);
+      case _EffectKind.trail:
+        return _trail(size);
     }
   }
 
@@ -1182,6 +1845,8 @@ class _ParticleEffectState extends State<ParticleEffect> {
   /// particles keep their places, particles in flight keep flying, shows
   /// keep their beat.
   _Scene _adapt(_Scene old, Size size) {
+    final own = old.adapt;
+    if (own != null) return own(size);
     final fresh = _build(size);
     final live = old.particles;
     final next = fresh.particles;
@@ -1220,17 +1885,7 @@ class _ParticleEffectState extends State<ParticleEffect> {
         ..clear()
         ..addAll(next);
     }
-    return _Scene(
-      particles: live,
-      boundType: fresh.boundType,
-      physics: fresh.physics,
-      bursts: fresh.bursts,
-      connectDots: fresh.connectDots,
-      connectionStyle: fresh.connectionStyle,
-      interaction: fresh.interaction,
-      clipBehavior: fresh.clipBehavior,
-      blendMode: fresh.blendMode,
-    );
+    return fresh.withParticles(live);
   }
 
   // --- Helpers -----------------------------------------------------------
@@ -2035,123 +2690,16 @@ class _ParticleEffectState extends State<ParticleEffect> {
     );
   }
 
-  static const _fireworkPalette = [
-    Color(0xFFFF5C7A),
-    Color(0xFFFFC857),
-    Color(0xFF5CE1E6),
-    Color(0xFF9B7BFF),
-    Color(0xFF7CFFB2),
-    Color(0xFFFF8A3D),
-  ];
-
-  _Scene _fireworks(Size size) {
-    final s = widget.scale;
-    final palette = (widget.colors == null || widget.colors!.isEmpty)
-        ? _fireworkPalette
-        : widget.colors!;
-    final sparks = max(0, widget.count ?? 70);
-    if (sparks == 0) return _Scene();
-    final reach = (size.shortestSide / 600).clamp(0.6, 1.7).toDouble();
-    // Sparks fly out fast, drag brakes them into a sphere, gravity makes it
-    // sag.
-    const physics = ParticlePhysics(gravityScale: 95, drag: 1.7);
-
-    final bursts = <BurstEmitter>[];
-
-    // A shell is two emitters that fire together from the same point: the
-    // sparks and a brief flash at the center.
-    void addShell({
-      required Color? color,
-      BurstEmitterController? controller,
-      Duration initialDelay = Duration.zero,
-      Duration interval = Duration.zero,
-    }) {
-      var center = Offset.zero;
-      Offset pickCenter(Size size) => center = Offset(
-            size.width * _between(0.14, 0.86),
-            size.height * _between(0.12, 0.52),
-          );
-      Color sparkColor(int index) => color ?? palette[index % palette.length];
-
-      bursts.add(BurstEmitter(
-        controller: controller,
-        position: pickCenter,
-        particleCount: sparks,
-        // Room for every shell that can be in the air at once (a spark
-        // lives up to 1.9 s; a one-color show, or a quick finger, launches
-        // several shells in that time) so none is cut short.
-        maxPoolSize: sparks * 8,
-        repeatCount: 0,
-        initialDelay: initialDelay,
-        repeatInterval: interval,
-        pattern: RadialBurst(minSpeed: 90 * reach, maxSpeed: 520 * reach),
-        physics: physics,
-        enableTrails: true,
-        particleFactory: (index, _) {
-          final c = sparkColor(index);
-          return CircularParticle(
-            radius: _between(1.3, 2.2) * s,
-            color: c,
-            velocity: Offset.zero,
-            lifetime: _between(1.1, 1.9),
-            colorGradient: [const Color(0xFFFFFFFF), c, c],
-            endOpacity: 0,
-            opacityCurve: Curves.easeInCubic,
-            endScale: 0.5,
-            trailEnabled: true,
-            trailLength: 7,
-            trailWidth: 2.2 * s,
-          );
-        },
-      ));
-      bursts.add(BurstEmitter(
-        controller: controller,
-        // Fires right after the sparks, from the point they just picked.
-        position: (_) => center,
-        particleCount: 1,
-        maxPoolSize: 8,
-        repeatCount: 0,
-        initialDelay: initialDelay,
-        repeatInterval: interval,
-        pattern: const RadialBurst(minSpeed: 0, maxSpeed: 0),
-        particleFactory: (_, __) => CircularParticle(
-          radius: 4 * reach * s,
-          color: const Color(0xD9FFFFFF),
-          glowSigma: 9 * reach * s,
-          velocity: Offset.zero,
-          lifetime: 0.3,
-          endColor: color ?? palette.first,
-          endScale: 3.2,
-          endOpacity: 0,
-        ),
-      ));
-    }
-
-    if (widget.autoPlay) {
-      // One launcher per color, each on its own slightly different beat so
-      // the show never falls into a rhythm.
-      for (var i = 0; i < palette.length; i++) {
-        addShell(
-          color: palette[i],
-          initialDelay: Duration(milliseconds: 250 + i * 620),
-          interval: Duration(
-            milliseconds: (palette.length * 560 + _between(-260, 420)).round(),
-          ),
-        );
-      }
-    }
-    // Shells fired through the controller mix every color.
-    if (widget.controller != null) {
-      addShell(color: null, controller: widget.controller);
-    }
-    return _Scene(bursts: bursts);
-  }
-
   // --- Build -------------------------------------------------------------
 
   void _handleBurstsComplete() {
     widget.onComplete?.call();
     if (!mounted) return;
+    if ((_scene?.restsWhenIdle ?? false) && !_resting) {
+      // Nothing left to draw: stop asking for frames until the pointer
+      // moves again.
+      setState(() => _resting = true);
+    }
     // An effect playing in an overlay tells its host it is done.
     final host = context.getInheritedWidgetOfExactType<_OverlayHooks>();
     if (host != null && identical(host.effect, widget)) host.onComplete();
@@ -2160,10 +2708,18 @@ class _ParticleEffectState extends State<ParticleEffect> {
   /// Keeps the engine's state when the effect moves in the tree: a child
   /// appearing or going away, or [ParticleEffect.behind] flipping.
   final GlobalKey _effectKey = GlobalKey();
-  static const _childKey = ValueKey<String>('child');
+
+  /// Keeps the child's state through the same moves, and when the effect
+  /// starts or stops following the pointer.
+  final GlobalKey _childKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
+    final layers = _buildLayers(context);
+    return widget._followsPointer ? _watchPointer(layers) : layers;
+  }
+
+  Widget _buildLayers(BuildContext context) {
     final child = widget.child;
     if (child == null) {
       return KeyedSubtree(
@@ -2219,6 +2775,14 @@ class _ParticleEffectState extends State<ParticleEffect> {
       // Still loading: hold the space, draw nothing.
       return SizedBox.fromSize(size: size);
     }
+    _canvas = size;
+    if (_isFormed) {
+      // The word or shape has to be turned into points first, which takes
+      // a moment; and again whenever it, or the room it has, changes.
+      final assembly = _assembly ??= _ShapeAssembly(this);
+      assembly.request(context, size);
+      if (!assembly.isReady) return _labelled(SizedBox.fromSize(size: size));
+    }
     // The scene is generated for the first real size. Ordinary resizing
     // keeps the same particles and just moves the walls; a changed option,
     // or a canvas that has doubled or halved, adapts the scene in place.
@@ -2236,7 +2800,7 @@ class _ParticleEffectState extends State<ParticleEffect> {
       _sceneSize = size;
       _sceneConfig = config;
     }
-    return Particles(
+    return _labelled(Particles(
       key: ValueKey(_generation),
       width: size.width,
       height: size.height,
@@ -2252,12 +2816,23 @@ class _ParticleEffectState extends State<ParticleEffect> {
       interaction:
           widget.child != null && !widget.behind ? null : scene.interaction,
       onBurstsComplete: _handleBurstsComplete,
+      onTick: scene.onTick,
       clipBehavior: scene.clipBehavior,
       blendMode: scene.blendMode,
-      paused: widget.paused,
-      timeScale: widget.speed,
+      paused: widget.paused || (scene.restsWhenIdle && _resting),
+      timeScale: scene.ownsSpeed ? 1 : widget.speed,
       random: widget.seed == null ? null : _rng,
-    );
+    ));
+  }
+
+  /// Particles are decoration and say nothing to a screen reader — except
+  /// when they spell a word: that is content, and is read out.
+  Widget _labelled(Widget canvas) {
+    if (widget._kind != _EffectKind.text) return canvas;
+    // Always there for a text, even an empty one, so that the engine
+    // under it keeps its place in the tree as the text comes and goes.
+    final text = widget.text.trim();
+    return Semantics(label: text.isEmpty ? null : text, child: canvas);
   }
 }
 

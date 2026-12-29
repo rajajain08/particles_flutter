@@ -7,10 +7,12 @@
 /// ```
 ///
 /// * **Ready-made effects** — [ParticleEffect] has one-line snow, rain,
-///   confetti, fireworks, fire, hearts, sparkles, petals, starfield, shooting
-///   stars, fireflies, bubbles, embers, a connected particle network,
-///   floating emoji and your own images. [showConfetti] fires confetti over
-///   the whole screen from anywhere.
+///   confetti, fireworks, fire, smoke, hearts, sparkles, bokeh lights,
+///   petals, starfield, shooting stars, a warp-speed star tunnel, fireflies,
+///   bubbles, embers, a connected particle network, a flock of birds, text
+///   and shapes made of particles, a sparkling pointer trail, floating emoji
+///   and your own images. [showConfetti] fires confetti over the whole
+///   screen from anywhere.
 /// * **The engine** — [Particles] animates any list of [Particle]s, with
 ///   edge behaviour ([BoundType]), connecting lines ([ConnectionStyle]) and
 ///   expiry callbacks.
@@ -22,7 +24,8 @@
 ///   [BurstEmitter] fires explosions on a schedule or on demand through a
 ///   [BurstEmitterController].
 /// * **Physics** — [ParticlePhysics] adds gravity, wind, drag, turbulence,
-///   steering and [Attractor]s.
+///   steering, springs and [Attractor]s; [Flock] makes particles fly as a
+///   flock.
 /// * **Interaction** — [ParticleInteraction] lets taps and the mouse push
 ///   particles around.
 /// * **Shape sampling** — [ParticleShapeSampler] turns text, icons and
