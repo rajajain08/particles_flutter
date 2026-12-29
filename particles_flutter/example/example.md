@@ -256,5 +256,5 @@ Particles(
 
 ## More
 
-- The [live demo](https://particles-flutter.vercel.app) and its source in [`example/lib`](https://github.com/rajajain08/particles_flutter/tree/master/particles_flutter/example/lib): a shelf of every ready-made effect and eleven hand-built scenes (checkout confetti, a weather card, a music player, a storybook, …), each with the code that makes it.
+- The [live demo](https://particles-flutter.vercel.app) and its source in [`example/lib`](https://github.com/rajajain08/particles_flutter/tree/master/particles_flutter/example/lib): the effects running in a browser, next to the code that makes them.
 - The [README](https://pub.dev/packages/particles_flutter) has the full parameter reference.

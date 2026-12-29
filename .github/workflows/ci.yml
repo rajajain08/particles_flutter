@@ -7,8 +7,14 @@ on:
 
 jobs:
   package:
-    name: Analyze, format and test the package
+    name: Package (Flutter ${{ matrix.flutter }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The version the package is developed on, and whatever stable is
+        # today: pub.dev scores a package with the newest one.
+        flutter: ["3.44.2", "3.x"]
     defaults:
       run:
         working-directory: particles_flutter
@@ -17,15 +23,30 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: ${{ matrix.flutter }}
           cache: true
+      - run: flutter --version
       - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed lib test tool
-      - run: flutter analyze
+      # Formatting and lints are checked on the pinned version only: a newer
+      # formatter or new deprecations (tests and tools import Material,
+      # which Flutter 3.50 deprecates in favour of material_ui) should not
+      # fail the build. The library itself must be clean everywhere.
+      - if: matrix.flutter == '3.44.2'
+        run: dart format --output=none --set-exit-if-changed lib test tool
+      - if: matrix.flutter == '3.44.2'
+        run: flutter analyze
+      - run: flutter analyze lib
+      - if: matrix.flutter != '3.44.2'
+        run: flutter analyze --no-fatal-infos
       - run: flutter test
 
   example:
-    name: Analyze, test and build the example
+    name: Example (Flutter ${{ matrix.flutter }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flutter: ["3.44.2", "3.x"]
     defaults:
       run:
         working-directory: particles_flutter/example
@@ -34,8 +55,12 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: ${{ matrix.flutter }}
           cache: true
       - run: flutter pub get
-      - run: flutter analyze
+      - if: matrix.flutter == '3.44.2'
+        run: flutter analyze
+      - if: matrix.flutter != '3.44.2'
+        run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - run: flutter build web --release
+      - run: flutter build web --release --no-tree-shake-icons

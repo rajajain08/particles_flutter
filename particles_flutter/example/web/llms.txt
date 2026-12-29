@@ -30,4 +30,4 @@ The essentials for writing code with it:
 ## Optional
 
 - [Live demo](https://particles-flutter.vercel.app/): the example app running in the browser (a Flutter canvas app; nothing to read as text)
-- [Demo source](https://github.com/rajajain08/particles_flutter/tree/master/particles_flutter/example/lib): a shelf of all presets and eleven hand-built scenes
+- [Demo source](https://github.com/rajajain08/particles_flutter/tree/master/particles_flutter/example/lib): the demo app's code

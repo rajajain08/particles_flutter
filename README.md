@@ -62,7 +62,7 @@ flutter pub add particles_flutter
 import 'package:particles_flutter/particles_flutter.dart';
 ```
 
-Requires Flutter 3.27 or newer (Dart 3.6+).
+Requires Flutter 3.27 or newer (Dart 3.6+). The package imports neither Material nor Cupertino, so it behaves the same in an app built on `package:flutter/material.dart` and in one that has moved to the standalone `material_ui` package of Flutter 3.50. (The samples below use Material only for colors and buttons.)
 
 ## Ready-made effects
 
@@ -453,7 +453,7 @@ PathParticle(
 TextParticle(text: '🎉', fontSize: 28, velocity: const Offset(0, 60))
 ```
 
-The [live demo](https://particles-flutter.vercel.app) is a field guide of eleven more scenes built with the package — a checkout success screen, a weather card, a music player, a storybook — each with the code that makes it.
+The [live demo](https://particles-flutter.vercel.app) runs the effects in your browser, next to the code that makes them.
 
 ## Reference
 
