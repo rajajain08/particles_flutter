@@ -1,0 +1,1745 @@
+{
+ "machine": "Apple M4 Pro, macOS 27.3, Flutter 3.44.2, profile mode",
+ "results": [
+  {
+   "id": "particles_flutter/circles/1000",
+   "package": "particles_flutter",
+   "scene": "circles",
+   "count": 1000,
+   "note": "",
+   "frames": 598,
+   "fps": 119.6,
+   "build_ms": {
+    "mean": 0.156,
+    "p50": 0.156,
+    "p90": 0.176,
+    "p99": 0.207
+   },
+   "raster_ms": {
+    "mean": 0.263,
+    "p50": 0.263,
+    "p90": 0.313,
+    "p99": 0.352
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "this repository"
+  },
+  {
+   "id": "particles_flutter/circles/5000",
+   "package": "particles_flutter",
+   "scene": "circles",
+   "count": 5000,
+   "note": "",
+   "frames": 597,
+   "fps": 119.3,
+   "build_ms": {
+    "mean": 0.358,
+    "p50": 0.349,
+    "p90": 0.383,
+    "p99": 0.423
+   },
+   "raster_ms": {
+    "mean": 0.303,
+    "p50": 0.302,
+    "p90": 0.345,
+    "p99": 0.385
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "this repository"
+  },
+  {
+   "id": "particles_flutter/circles/10000",
+   "package": "particles_flutter",
+   "scene": "circles",
+   "count": 10000,
+   "note": "",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.617,
+    "p50": 0.614,
+    "p90": 0.665,
+    "p99": 0.746
+   },
+   "raster_ms": {
+    "mean": 0.409,
+    "p50": 0.41,
+    "p90": 0.464,
+    "p99": 0.506
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "this repository"
+  },
+  {
+   "id": "particles_flutter/circles/20000",
+   "package": "particles_flutter",
+   "scene": "circles",
+   "count": 20000,
+   "note": "",
+   "frames": 596,
+   "fps": 119.1,
+   "build_ms": {
+    "mean": 1.224,
+    "p50": 1.22,
+    "p90": 1.281,
+    "p99": 1.346
+   },
+   "raster_ms": {
+    "mean": 0.63,
+    "p50": 0.629,
+    "p90": 0.672,
+    "p99": 0.707
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "this repository"
+  },
+  {
+   "id": "particles_flutter/snow/1000",
+   "package": "particles_flutter",
+   "scene": "snow",
+   "count": 1000,
+   "note": "",
+   "frames": 598,
+   "fps": 119.6,
+   "build_ms": {
+    "mean": 0.166,
+    "p50": 0.164,
+    "p90": 0.19,
+    "p99": 0.235
+   },
+   "raster_ms": {
+    "mean": 0.217,
+    "p50": 0.214,
+    "p90": 0.253,
+    "p99": 0.298
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "this repository"
+  },
+  {
+   "id": "particles_flutter/snow/5000",
+   "package": "particles_flutter",
+   "scene": "snow",
+   "count": 5000,
+   "note": "",
+   "frames": 610,
+   "fps": 122.0,
+   "build_ms": {
+    "mean": 0.468,
+    "p50": 0.463,
+    "p90": 0.497,
+    "p99": 0.54
+   },
+   "raster_ms": {
+    "mean": 0.303,
+    "p50": 0.298,
+    "p90": 0.341,
+    "p99": 0.39
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "this repository"
+  },
+  {
+   "id": "particles_flutter/fading/1000",
+   "package": "particles_flutter",
+   "scene": "fading",
+   "count": 1000,
+   "note": "color, scale and opacity animated over each lifetime",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.178,
+    "p50": 0.175,
+    "p90": 0.2,
+    "p99": 0.243
+   },
+   "raster_ms": {
+    "mean": 0.225,
+    "p50": 0.221,
+    "p90": 0.26,
+    "p99": 0.313
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "this repository"
+  },
+  {
+   "id": "particles_flutter/fading/5000",
+   "package": "particles_flutter",
+   "scene": "fading",
+   "count": 5000,
+   "note": "color, scale and opacity animated over each lifetime",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.514,
+    "p50": 0.509,
+    "p90": 0.545,
+    "p99": 0.587
+   },
+   "raster_ms": {
+    "mean": 0.306,
+    "p50": 0.303,
+    "p90": 0.348,
+    "p99": 0.384
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "this repository"
+  },
+  {
+   "id": "particles_flutter/glow/100",
+   "package": "particles_flutter",
+   "scene": "glow",
+   "count": 100,
+   "note": "every particle has a blurred halo",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.112,
+    "p50": 0.112,
+    "p90": 0.132,
+    "p99": 0.158
+   },
+   "raster_ms": {
+    "mean": 0.25,
+    "p50": 0.248,
+    "p90": 0.298,
+    "p99": 0.345
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "this repository"
+  },
+  {
+   "id": "particles_flutter/glow/500",
+   "package": "particles_flutter",
+   "scene": "glow",
+   "count": 500,
+   "note": "every particle has a blurred halo",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.137,
+    "p50": 0.133,
+    "p90": 0.159,
+    "p99": 0.216
+   },
+   "raster_ms": {
+    "mean": 0.232,
+    "p50": 0.228,
+    "p90": 0.271,
+    "p99": 0.335
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "this repository"
+  },
+  {
+   "id": "particles_flutter/glow/2000",
+   "package": "particles_flutter",
+   "scene": "glow",
+   "count": 2000,
+   "note": "every particle has a blurred halo",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.233,
+    "p50": 0.232,
+    "p90": 0.257,
+    "p99": 0.283
+   },
+   "raster_ms": {
+    "mean": 0.292,
+    "p50": 0.287,
+    "p90": 0.343,
+    "p99": 0.384
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "this repository"
+  },
+  {
+   "id": "particles_flutter/network/300",
+   "package": "particles_flutter",
+   "scene": "network",
+   "count": 300,
+   "note": "dots joined by lines when closer than 110 px",
+   "frames": 598,
+   "fps": 119.6,
+   "build_ms": {
+    "mean": 0.192,
+    "p50": 0.191,
+    "p90": 0.224,
+    "p99": 0.278
+   },
+   "raster_ms": {
+    "mean": 0.804,
+    "p50": 0.803,
+    "p90": 0.847,
+    "p99": 0.885
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "this repository"
+  },
+  {
+   "id": "particles_flutter/network/1000",
+   "package": "particles_flutter",
+   "scene": "network",
+   "count": 1000,
+   "note": "dots joined by lines when closer than 110 px",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.759,
+    "p50": 0.756,
+    "p90": 0.804,
+    "p99": 0.84
+   },
+   "raster_ms": {
+    "mean": 6.716,
+    "p50": 6.706,
+    "p90": 6.83,
+    "p99": 6.935
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "this repository"
+  },
+  {
+   "id": "particles_flutter/confetti/500",
+   "package": "particles_flutter",
+   "scene": "confetti",
+   "count": 500,
+   "note": "rotating, flipping rectangles kept in the air by repeated bursts",
+   "frames": 610,
+   "fps": 122.0,
+   "build_ms": {
+    "mean": 0.14,
+    "p50": 0.135,
+    "p90": 0.168,
+    "p99": 0.22
+   },
+   "raster_ms": {
+    "mean": 0.194,
+    "p50": 0.191,
+    "p90": 0.231,
+    "p99": 0.275
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "this repository"
+  },
+  {
+   "id": "particles_flutter/confetti/2000",
+   "package": "particles_flutter",
+   "scene": "confetti",
+   "count": 2000,
+   "note": "rotating, flipping rectangles kept in the air by repeated bursts",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.308,
+    "p50": 0.305,
+    "p90": 0.335,
+    "p99": 0.384
+   },
+   "raster_ms": {
+    "mean": 0.255,
+    "p50": 0.251,
+    "p90": 0.299,
+    "p99": 0.343
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "this repository"
+  },
+  {
+   "id": "particles_flutter/confetti/5000",
+   "package": "particles_flutter",
+   "scene": "confetti",
+   "count": 5000,
+   "note": "rotating, flipping rectangles kept in the air by repeated bursts",
+   "frames": 598,
+   "fps": 119.6,
+   "build_ms": {
+    "mean": 0.624,
+    "p50": 0.624,
+    "p90": 0.656,
+    "p99": 0.685
+   },
+   "raster_ms": {
+    "mean": 0.341,
+    "p50": 0.341,
+    "p90": 0.386,
+    "p99": 0.421
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "this repository"
+  },
+  {
+   "id": "particles_flutter/fire/456",
+   "package": "particles_flutter",
+   "scene": "fire",
+   "count": 456,
+   "note": "",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.226,
+    "p50": 0.221,
+    "p90": 0.25,
+    "p99": 0.327
+   },
+   "raster_ms": {
+    "mean": 0.497,
+    "p50": 0.497,
+    "p90": 0.551,
+    "p99": 0.605
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "this repository"
+  },
+  {
+   "id": "particles_flutter/emoji/300",
+   "package": "particles_flutter",
+   "scene": "emoji",
+   "count": 300,
+   "note": "",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.221,
+    "p50": 0.218,
+    "p90": 0.244,
+    "p99": 0.302
+   },
+   "raster_ms": {
+    "mean": 1.152,
+    "p50": 1.151,
+    "p90": 1.21,
+    "p99": 1.251
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "this repository"
+  },
+  {
+   "id": "particles_flutter/fireworks/70",
+   "package": "particles_flutter",
+   "scene": "fireworks",
+   "count": 70,
+   "note": "",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.429,
+    "p50": 0.433,
+    "p90": 0.515,
+    "p99": 0.563
+   },
+   "raster_ms": {
+    "mean": 1.733,
+    "p50": 1.734,
+    "p90": 2.15,
+    "p99": 2.384
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "this repository"
+  },
+  {
+   "id": "animated_background/circles/1000",
+   "package": "animated_background",
+   "scene": "circles",
+   "count": 1000,
+   "note": "a particle leaving the edge reappears at a random position (no wrap or bounce)",
+   "frames": 598,
+   "fps": 119.6,
+   "build_ms": {
+    "mean": 0.331,
+    "p50": 0.329,
+    "p90": 0.353,
+    "p99": 0.398
+   },
+   "raster_ms": {
+    "mean": 0.602,
+    "p50": 0.599,
+    "p90": 0.646,
+    "p99": 0.703
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "2.0.0"
+  },
+  {
+   "id": "animated_background/circles/5000",
+   "package": "animated_background",
+   "scene": "circles",
+   "count": 5000,
+   "note": "a particle leaving the edge reappears at a random position (no wrap or bounce)",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 1.204,
+    "p50": 1.202,
+    "p90": 1.24,
+    "p99": 1.282
+   },
+   "raster_ms": {
+    "mean": 2.225,
+    "p50": 2.219,
+    "p90": 2.308,
+    "p99": 2.4
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "2.0.0"
+  },
+  {
+   "id": "animated_background/circles/10000",
+   "package": "animated_background",
+   "scene": "circles",
+   "count": 10000,
+   "note": "a particle leaving the edge reappears at a random position (no wrap or bounce)",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 2.282,
+    "p50": 2.275,
+    "p90": 2.327,
+    "p99": 2.412
+   },
+   "raster_ms": {
+    "mean": 4.235,
+    "p50": 4.233,
+    "p90": 4.3,
+    "p99": 4.379
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "2.0.0"
+  },
+  {
+   "id": "animated_background/circles/20000",
+   "package": "animated_background",
+   "scene": "circles",
+   "count": 20000,
+   "note": "a particle leaving the edge reappears at a random position (no wrap or bounce)",
+   "frames": 568,
+   "fps": 113.5,
+   "build_ms": {
+    "mean": 4.535,
+    "p50": 4.532,
+    "p90": 4.619,
+    "p99": 4.798
+   },
+   "raster_ms": {
+    "mean": 8.57,
+    "p50": 8.568,
+    "p90": 8.696,
+    "p99": 8.861
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "2.0.0"
+  },
+  {
+   "id": "atmospheric_particles/circles/1000",
+   "package": "atmospheric_particles",
+   "scene": "circles",
+   "count": 1000,
+   "note": "one colour and opacity for all particles; radii in 0.25 px steps",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.11,
+    "p50": 0.107,
+    "p90": 0.131,
+    "p99": 0.197
+   },
+   "raster_ms": {
+    "mean": 0.426,
+    "p50": 0.426,
+    "p90": 0.462,
+    "p99": 0.511
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "1.1.1"
+  },
+  {
+   "id": "atmospheric_particles/circles/5000",
+   "package": "atmospheric_particles",
+   "scene": "circles",
+   "count": 5000,
+   "note": "one colour and opacity for all particles; radii in 0.25 px steps",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.131,
+    "p50": 0.129,
+    "p90": 0.154,
+    "p99": 0.189
+   },
+   "raster_ms": {
+    "mean": 1.272,
+    "p50": 1.266,
+    "p90": 1.332,
+    "p99": 1.402
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "1.1.1"
+  },
+  {
+   "id": "atmospheric_particles/circles/10000",
+   "package": "atmospheric_particles",
+   "scene": "circles",
+   "count": 10000,
+   "note": "one colour and opacity for all particles; radii in 0.25 px steps",
+   "frames": 598,
+   "fps": 119.6,
+   "build_ms": {
+    "mean": 0.153,
+    "p50": 0.151,
+    "p90": 0.173,
+    "p99": 0.233
+   },
+   "raster_ms": {
+    "mean": 2.31,
+    "p50": 2.305,
+    "p90": 2.384,
+    "p99": 2.449
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "1.1.1"
+  },
+  {
+   "id": "atmospheric_particles/circles/20000",
+   "package": "atmospheric_particles",
+   "scene": "circles",
+   "count": 20000,
+   "note": "one colour and opacity for all particles; radii in 0.25 px steps",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.194,
+    "p50": 0.192,
+    "p90": 0.217,
+    "p99": 0.273
+   },
+   "raster_ms": {
+    "mean": 4.395,
+    "p50": 4.394,
+    "p90": 4.478,
+    "p99": 4.578
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "1.1.1"
+  },
+  {
+   "id": "atmospheric_particles/snow/1000",
+   "package": "atmospheric_particles",
+   "scene": "snow",
+   "count": 1000,
+   "note": "one colour and opacity for all flakes; straight fall, no sway",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.113,
+    "p50": 0.11,
+    "p90": 0.134,
+    "p99": 0.197
+   },
+   "raster_ms": {
+    "mean": 0.431,
+    "p50": 0.429,
+    "p90": 0.467,
+    "p99": 0.502
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "1.1.1"
+  },
+  {
+   "id": "atmospheric_particles/snow/5000",
+   "package": "atmospheric_particles",
+   "scene": "snow",
+   "count": 5000,
+   "note": "one colour and opacity for all flakes; straight fall, no sway",
+   "frames": 598,
+   "fps": 119.6,
+   "build_ms": {
+    "mean": 0.134,
+    "p50": 0.133,
+    "p90": 0.157,
+    "p99": 0.199
+   },
+   "raster_ms": {
+    "mean": 1.275,
+    "p50": 1.27,
+    "p90": 1.335,
+    "p99": 1.399
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "1.1.1"
+  },
+  {
+   "id": "confetti/confetti/500",
+   "package": "confetti",
+   "scene": "confetti",
+   "count": 500,
+   "note": "no lifetime or count setting in the package: a piece stays until it leaves the screen, so the scene holds the count by pausing and resuming emission from the particleStatsCallback; about 88% of the counted pieces are inside the window (all of them are in the other confetti scenes)",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.503,
+    "p50": 0.5,
+    "p90": 0.565,
+    "p99": 0.638
+   },
+   "raster_ms": {
+    "mean": 0.781,
+    "p50": 0.775,
+    "p90": 0.859,
+    "p99": 0.926
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "0.8.0"
+  },
+  {
+   "id": "confetti/confetti/2000",
+   "package": "confetti",
+   "scene": "confetti",
+   "count": 2000,
+   "note": "no lifetime or count setting in the package: a piece stays until it leaves the screen, so the scene holds the count by pausing and resuming emission from the particleStatsCallback; about 88% of the counted pieces are inside the window (all of them are in the other confetti scenes)",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 1.63,
+    "p50": 1.602,
+    "p90": 1.828,
+    "p99": 1.963
+   },
+   "raster_ms": {
+    "mean": 2.372,
+    "p50": 2.383,
+    "p90": 2.556,
+    "p99": 2.672
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "0.8.0"
+  },
+  {
+   "id": "confetti/confetti/5000",
+   "package": "confetti",
+   "scene": "confetti",
+   "count": 5000,
+   "note": "no lifetime or count setting in the package: a piece stays until it leaves the screen, so the scene holds the count by pausing and resuming emission from the particleStatsCallback; about 88% of the counted pieces are inside the window (all of them are in the other confetti scenes)",
+   "frames": 600,
+   "fps": 120.0,
+   "build_ms": {
+    "mean": 4.853,
+    "p50": 4.451,
+    "p90": 6.698,
+    "p99": 7.659
+   },
+   "raster_ms": {
+    "mean": 5.322,
+    "p50": 5.351,
+    "p90": 5.624,
+    "p99": 5.841
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "0.8.0"
+  },
+  {
+   "id": "flutter_confetti/confetti/500",
+   "package": "flutter_confetti",
+   "scene": "confetti",
+   "count": 500,
+   "note": "Confetti widget with a controller, launched every half second; tilting quadrilaterals of about 10 px, physics at a fixed 60 Hz",
+   "frames": 598,
+   "fps": 119.6,
+   "build_ms": {
+    "mean": 0.397,
+    "p50": 0.394,
+    "p90": 0.437,
+    "p99": 0.487
+   },
+   "raster_ms": {
+    "mean": 0.865,
+    "p50": 0.862,
+    "p90": 0.926,
+    "p99": 0.975
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "0.9.2"
+  },
+  {
+   "id": "flutter_confetti/confetti/2000",
+   "package": "flutter_confetti",
+   "scene": "confetti",
+   "count": 2000,
+   "note": "Confetti widget with a controller, launched every half second; tilting quadrilaterals of about 10 px, physics at a fixed 60 Hz",
+   "frames": 598,
+   "fps": 119.6,
+   "build_ms": {
+    "mean": 1.096,
+    "p50": 1.095,
+    "p90": 1.209,
+    "p99": 1.259
+   },
+   "raster_ms": {
+    "mean": 2.63,
+    "p50": 2.632,
+    "p90": 2.75,
+    "p99": 2.849
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "0.9.2"
+  },
+  {
+   "id": "flutter_confetti/confetti/5000",
+   "package": "flutter_confetti",
+   "scene": "confetti",
+   "count": 5000,
+   "note": "Confetti widget with a controller, launched every half second; tilting quadrilaterals of about 10 px, physics at a fixed 60 Hz",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 2.587,
+    "p50": 2.594,
+    "p90": 2.906,
+    "p99": 3.032
+   },
+   "raster_ms": {
+    "mean": 5.685,
+    "p50": 5.695,
+    "p90": 5.885,
+    "p99": 6.077
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "0.9.2"
+  },
+  {
+   "id": "flutter_floating_particles/circles/1000",
+   "package": "flutter_floating_particles",
+   "scene": "circles",
+   "count": 1000,
+   "note": "dots wander around a home point (ParticleDirection.none); the package has no free drift with wrapping; opacity twinkles",
+   "frames": 598,
+   "fps": 119.6,
+   "build_ms": {
+    "mean": 0.226,
+    "p50": 0.226,
+    "p90": 0.248,
+    "p99": 0.265
+   },
+   "raster_ms": {
+    "mean": 0.236,
+    "p50": 0.235,
+    "p90": 0.28,
+    "p99": 0.317
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "2.0.0"
+  },
+  {
+   "id": "flutter_floating_particles/circles/5000",
+   "package": "flutter_floating_particles",
+   "scene": "circles",
+   "count": 5000,
+   "note": "dots wander around a home point (ParticleDirection.none); the package has no free drift with wrapping; opacity twinkles",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.705,
+    "p50": 0.705,
+    "p90": 0.737,
+    "p99": 0.768
+   },
+   "raster_ms": {
+    "mean": 0.332,
+    "p50": 0.329,
+    "p90": 0.38,
+    "p99": 0.426
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "2.0.0"
+  },
+  {
+   "id": "flutter_floating_particles/circles/10000",
+   "package": "flutter_floating_particles",
+   "scene": "circles",
+   "count": 10000,
+   "note": "dots wander around a home point (ParticleDirection.none); the package has no free drift with wrapping; opacity twinkles",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 1.32,
+    "p50": 1.325,
+    "p90": 1.369,
+    "p99": 1.401
+   },
+   "raster_ms": {
+    "mean": 0.439,
+    "p50": 0.438,
+    "p90": 0.482,
+    "p99": 0.516
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "2.0.0"
+  },
+  {
+   "id": "flutter_floating_particles/circles/20000",
+   "package": "flutter_floating_particles",
+   "scene": "circles",
+   "count": 20000,
+   "note": "dots wander around a home point (ParticleDirection.none); the package has no free drift with wrapping; opacity twinkles",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 2.663,
+    "p50": 2.662,
+    "p90": 2.732,
+    "p99": 2.783
+   },
+   "raster_ms": {
+    "mean": 0.659,
+    "p50": 0.654,
+    "p90": 0.704,
+    "p99": 0.755
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "2.0.0"
+  },
+  {
+   "id": "flutter_floating_particles/snow/1000",
+   "package": "flutter_floating_particles",
+   "scene": "snow",
+   "count": 1000,
+   "note": "snow preset drawn as plain circles of the reference size (the preset itself uses glowing, spinning 4-12 px snowflakes)",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.213,
+    "p50": 0.213,
+    "p90": 0.233,
+    "p99": 0.252
+   },
+   "raster_ms": {
+    "mean": 0.228,
+    "p50": 0.226,
+    "p90": 0.265,
+    "p99": 0.307
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "2.0.0"
+  },
+  {
+   "id": "flutter_floating_particles/snow/5000",
+   "package": "flutter_floating_particles",
+   "scene": "snow",
+   "count": 5000,
+   "note": "snow preset drawn as plain circles of the reference size (the preset itself uses glowing, spinning 4-12 px snowflakes)",
+   "frames": 598,
+   "fps": 119.6,
+   "build_ms": {
+    "mean": 0.662,
+    "p50": 0.662,
+    "p90": 0.69,
+    "p99": 0.716
+   },
+   "raster_ms": {
+    "mean": 0.327,
+    "p50": 0.326,
+    "p90": 0.366,
+    "p99": 0.414
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "2.0.0"
+  },
+  {
+   "id": "flutter_floating_particles/network/300",
+   "package": "flutter_floating_particles",
+   "scene": "network",
+   "count": 300,
+   "note": "network preset; lines within 110 px (maxDistance 116, of which the faintest 5% are not drawn) in 4 opacity steps; dots wander around a home point",
+   "frames": 598,
+   "fps": 119.6,
+   "build_ms": {
+    "mean": 0.308,
+    "p50": 0.308,
+    "p90": 0.332,
+    "p99": 0.353
+   },
+   "raster_ms": {
+    "mean": 1.991,
+    "p50": 1.992,
+    "p90": 2.066,
+    "p99": 2.145
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "2.0.0"
+  },
+  {
+   "id": "flutter_floating_particles/network/1000",
+   "package": "flutter_floating_particles",
+   "scene": "network",
+   "count": 1000,
+   "note": "network preset; lines within 110 px (maxDistance 116, of which the faintest 5% are not drawn) in 4 opacity steps; dots wander around a home point",
+   "frames": 192,
+   "fps": 38.4,
+   "build_ms": {
+    "mean": 1.379,
+    "p50": 1.376,
+    "p90": 1.415,
+    "p99": 1.453
+   },
+   "raster_ms": {
+    "mean": 25.627,
+    "p50": 25.545,
+    "p90": 26.614,
+    "p99": 27.299
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "2.0.0"
+  },
+  {
+   "id": "flutter_floating_particles/confetti/500",
+   "package": "flutter_floating_particles",
+   "scene": "confetti",
+   "count": 500,
+   "note": "steady emitter (count/2 per second, mean life 2 s) instead of volleys; spinning squares, no flip, fade over the last 30% of life",
+   "frames": 598,
+   "fps": 119.6,
+   "build_ms": {
+    "mean": 0.15,
+    "p50": 0.151,
+    "p90": 0.179,
+    "p99": 0.206
+   },
+   "raster_ms": {
+    "mean": 0.207,
+    "p50": 0.208,
+    "p90": 0.252,
+    "p99": 0.293
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "2.0.0"
+  },
+  {
+   "id": "flutter_floating_particles/confetti/2000",
+   "package": "flutter_floating_particles",
+   "scene": "confetti",
+   "count": 2000,
+   "note": "steady emitter (count/2 per second, mean life 2 s) instead of volleys; spinning squares, no flip, fade over the last 30% of life",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.29,
+    "p50": 0.291,
+    "p90": 0.327,
+    "p99": 0.354
+   },
+   "raster_ms": {
+    "mean": 0.221,
+    "p50": 0.217,
+    "p90": 0.284,
+    "p99": 0.334
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "2.0.0"
+  },
+  {
+   "id": "flutter_floating_particles/confetti/5000",
+   "package": "flutter_floating_particles",
+   "scene": "confetti",
+   "count": 5000,
+   "note": "steady emitter (count/2 per second, mean life 2 s) instead of volleys; spinning squares, no flip, fade over the last 30% of life",
+   "frames": 598,
+   "fps": 119.6,
+   "build_ms": {
+    "mean": 0.59,
+    "p50": 0.57,
+    "p90": 0.629,
+    "p99": 0.675
+   },
+   "raster_ms": {
+    "mean": 0.259,
+    "p50": 0.248,
+    "p90": 0.328,
+    "p99": 0.384
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "2.0.0"
+  },
+  {
+   "id": "particle_field/circles/1000",
+   "package": "particle_field",
+   "scene": "circles",
+   "count": 1000,
+   "note": "renderer only: the package draws a sprite per particle, the movement loop is benchmark code; discs are a 32 px sprite",
+   "frames": 598,
+   "fps": 119.6,
+   "build_ms": {
+    "mean": 0.2,
+    "p50": 0.199,
+    "p90": 0.223,
+    "p99": 0.249
+   },
+   "raster_ms": {
+    "mean": 0.226,
+    "p50": 0.223,
+    "p90": 0.267,
+    "p99": 0.313
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "1.0.0"
+  },
+  {
+   "id": "particle_field/circles/5000",
+   "package": "particle_field",
+   "scene": "circles",
+   "count": 5000,
+   "note": "renderer only: the package draws a sprite per particle, the movement loop is benchmark code; discs are a 32 px sprite",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.62,
+    "p50": 0.621,
+    "p90": 0.647,
+    "p99": 0.671
+   },
+   "raster_ms": {
+    "mean": 0.307,
+    "p50": 0.301,
+    "p90": 0.347,
+    "p99": 0.392
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "1.0.0"
+  },
+  {
+   "id": "particle_field/circles/10000",
+   "package": "particle_field",
+   "scene": "circles",
+   "count": 10000,
+   "note": "renderer only: the package draws a sprite per particle, the movement loop is benchmark code; discs are a 32 px sprite",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 1.121,
+    "p50": 1.12,
+    "p90": 1.153,
+    "p99": 1.195
+   },
+   "raster_ms": {
+    "mean": 0.416,
+    "p50": 0.414,
+    "p90": 0.453,
+    "p99": 0.501
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "1.0.0"
+  },
+  {
+   "id": "particle_field/circles/20000",
+   "package": "particle_field",
+   "scene": "circles",
+   "count": 20000,
+   "note": "renderer only: the package draws a sprite per particle, the movement loop is benchmark code; discs are a 32 px sprite",
+   "frames": 598,
+   "fps": 119.6,
+   "build_ms": {
+    "mean": 2.293,
+    "p50": 2.293,
+    "p90": 2.349,
+    "p99": 2.41
+   },
+   "raster_ms": {
+    "mean": 0.66,
+    "p50": 0.658,
+    "p90": 0.699,
+    "p99": 0.735
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "1.0.0"
+  },
+  {
+   "id": "particles_network/circles/1000",
+   "package": "particles_network",
+   "scene": "circles",
+   "count": 1000,
+   "note": "v1.9.6, not the latest: 1.9.7 needs Flutter >= 3.50 and has a new default line renderer; lines switched off (drawNetwork: false); one colour; speed is per frame, set for 120 Hz",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.112,
+    "p50": 0.111,
+    "p90": 0.131,
+    "p99": 0.155
+   },
+   "raster_ms": {
+    "mean": 0.409,
+    "p50": 0.407,
+    "p90": 0.447,
+    "p99": 0.49
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "1.9.6"
+  },
+  {
+   "id": "particles_network/circles/5000",
+   "package": "particles_network",
+   "scene": "circles",
+   "count": 5000,
+   "note": "v1.9.6, not the latest: 1.9.7 needs Flutter >= 3.50 and has a new default line renderer; lines switched off (drawNetwork: false); one colour; speed is per frame, set for 120 Hz",
+   "frames": 598,
+   "fps": 119.6,
+   "build_ms": {
+    "mean": 0.188,
+    "p50": 0.186,
+    "p90": 0.21,
+    "p99": 0.255
+   },
+   "raster_ms": {
+    "mean": 1.243,
+    "p50": 1.237,
+    "p90": 1.302,
+    "p99": 1.342
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "1.9.6"
+  },
+  {
+   "id": "particles_network/circles/10000",
+   "package": "particles_network",
+   "scene": "circles",
+   "count": 10000,
+   "note": "v1.9.6, not the latest: 1.9.7 needs Flutter >= 3.50 and has a new default line renderer; lines switched off (drawNetwork: false); one colour; speed is per frame, set for 120 Hz",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.278,
+    "p50": 0.277,
+    "p90": 0.301,
+    "p99": 0.324
+   },
+   "raster_ms": {
+    "mean": 2.295,
+    "p50": 2.293,
+    "p90": 2.366,
+    "p99": 2.447
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "1.9.6"
+  },
+  {
+   "id": "particles_network/circles/20000",
+   "package": "particles_network",
+   "scene": "circles",
+   "count": 20000,
+   "note": "v1.9.6, not the latest: 1.9.7 needs Flutter >= 3.50 and has a new default line renderer; lines switched off (drawNetwork: false); one colour; speed is per frame, set for 120 Hz",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.489,
+    "p50": 0.489,
+    "p90": 0.514,
+    "p99": 0.543
+   },
+   "raster_ms": {
+    "mean": 4.4,
+    "p50": 4.4,
+    "p90": 4.484,
+    "p99": 4.596
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "1.9.6"
+  },
+  {
+   "id": "particles_network/network/300",
+   "package": "particles_network",
+   "scene": "network",
+   "count": 300,
+   "note": "v1.9.6, not the latest: 1.9.7 needs Flutter >= 3.50 and has a new default line renderer; lines within 110 px, all pairs; radius 1-3 px (reference 2); speed is per frame, set for 120 Hz",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.165,
+    "p50": 0.161,
+    "p90": 0.188,
+    "p99": 0.221
+   },
+   "raster_ms": {
+    "mean": 1.964,
+    "p50": 1.961,
+    "p90": 2.048,
+    "p99": 2.202
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "1.9.6"
+  },
+  {
+   "id": "particles_network/network/1000",
+   "package": "particles_network",
+   "scene": "network",
+   "count": 1000,
+   "note": "v1.9.6, not the latest: 1.9.7 needs Flutter >= 3.50 and has a new default line renderer; lines within 110 px, all pairs; radius 1-3 px (reference 2); speed is per frame, set for 120 Hz",
+   "frames": 204,
+   "fps": 40.8,
+   "build_ms": {
+    "mean": 0.578,
+    "p50": 0.578,
+    "p90": 0.615,
+    "p99": 0.675
+   },
+   "raster_ms": {
+    "mean": 24.22,
+    "p50": 24.112,
+    "p90": 25.17,
+    "p99": 25.987
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "1.9.6"
+  },
+  {
+   "id": "simple_snowfall/snow/1000",
+   "package": "simple_snowfall",
+   "scene": "snow",
+   "count": 1000,
+   "note": "circle sprites, parallax depth, default wind and sway",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.118,
+    "p50": 0.116,
+    "p90": 0.137,
+    "p99": 0.16
+   },
+   "raster_ms": {
+    "mean": 0.224,
+    "p50": 0.22,
+    "p90": 0.265,
+    "p99": 0.312
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "2.0.0"
+  },
+  {
+   "id": "simple_snowfall/snow/5000",
+   "package": "simple_snowfall",
+   "scene": "snow",
+   "count": 5000,
+   "note": "circle sprites, parallax depth, default wind and sway",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.238,
+    "p50": 0.238,
+    "p90": 0.266,
+    "p99": 0.299
+   },
+   "raster_ms": {
+    "mean": 0.29,
+    "p50": 0.292,
+    "p90": 0.339,
+    "p99": 0.382
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "2.0.0"
+  },
+  {
+   "id": "snowfall_or_anythings/snow/1000",
+   "package": "snowfall_or_anythings",
+   "scene": "snow",
+   "count": 1000,
+   "note": "circular type (the default snowflake type strokes 18 lines per flake); radius 2-3 px, one colour and opacity",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.253,
+    "p50": 0.253,
+    "p90": 0.28,
+    "p99": 0.304
+   },
+   "raster_ms": {
+    "mean": 0.823,
+    "p50": 0.828,
+    "p90": 0.885,
+    "p99": 0.937
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "0.0.9"
+  },
+  {
+   "id": "snowfall_or_anythings/snow/5000",
+   "package": "snowfall_or_anythings",
+   "scene": "snow",
+   "count": 5000,
+   "note": "circular type (the default snowflake type strokes 18 lines per flake); radius 2-3 px, one colour and opacity",
+   "frames": 598,
+   "fps": 119.5,
+   "build_ms": {
+    "mean": 0.918,
+    "p50": 0.916,
+    "p90": 0.942,
+    "p99": 0.975
+   },
+   "raster_ms": {
+    "mean": 3.211,
+    "p50": 3.208,
+    "p90": 3.285,
+    "p99": 3.354
+   },
+   "size": [
+    1280,
+    800
+   ],
+   "dpr": 2.0,
+   "platform": "macOS",
+   "mode": "profile",
+   "version": "0.0.9"
+  }
+ ]
+}
