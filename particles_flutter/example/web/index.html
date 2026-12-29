@@ -1,39 +1,210 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <!-- iOS meta tags & icons -->
+  <title>particles_flutter — particle effects for Flutter: confetti, snow, fireworks, hearts (live demo)</title>
+  <meta name="description" content="Live demo of particles_flutter, a Flutter package for particle effects. One-line confetti, snow, rain, fireworks, floating hearts, sparkles, petals, starfield, shooting stars, fireflies, bubbles and animated particle network backgrounds, plus a customisable particle engine with physics, emitters, trails and touch interaction. Works on iOS, Android, web and desktop.">
+  <meta name="keywords" content="flutter particles, flutter confetti, flutter snow animation, flutter fireworks, flutter particle background, particles.js flutter, flutter particle system, flutter animation package, dart particles">
+  <meta name="author" content="Raja Jain">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://particles-flutter.vercel.app/">
+
+  <!-- Machine-readable docs for AI coding assistants and agents. -->
+  <link rel="alternate" type="text/markdown" title="particles_flutter for LLMs" href="llms.txt">
+  <link rel="alternate" type="text/markdown" title="particles_flutter full API reference for LLMs" href="llms-full.txt">
+
+  <!-- Open Graph / link previews -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="particles_flutter">
+  <meta property="og:url" content="https://particles-flutter.vercel.app/">
+  <meta property="og:title" content="particles_flutter — particle effects for Flutter">
+  <meta property="og:description" content="One-line confetti, snow, fireworks, floating hearts, sparkles and animated particle backgrounds, plus a fast, customisable particle engine. See it running live.">
+  <meta property="og:image" content="https://particles-flutter.vercel.app/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="particles_flutter: confetti, snow and fireworks particle effects for Flutter">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="particles_flutter — particle effects for Flutter">
+  <meta name="twitter:description" content="One-line confetti, snow, fireworks, floating hearts, sparkles and animated particle backgrounds, plus a fast, customisable particle engine.">
+  <meta name="twitter:image" content="https://particles-flutter.vercel.app/og.png">
+  <meta name="twitter:creator" content="@rajajain08">
+
+  <!-- App / PWA -->
+  <meta name="theme-color" content="#F7F4EE">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="example">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Particles">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
-
-  <title>example</title>
+  <link rel="icon" type="image/png" href="favicon.png">
   <link rel="manifest" href="manifest.json">
+
+  <!-- Structured data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "particles_flutter",
+    "description": "Particle effects for Flutter: one-line confetti, snow, fireworks, rain, sparkles, floating hearts and emoji, and animated particle backgrounds, plus a fast, customisable particle engine with physics, emitters, trails and touch interaction.",
+    "url": "https://particles-flutter.vercel.app/",
+    "codeRepository": "https://github.com/rajajain08/particles_flutter",
+    "programmingLanguage": "Dart",
+    "runtimePlatform": "Flutter",
+    "license": "https://opensource.org/licenses/BSD-2-Clause",
+    "keywords": "flutter, particles, confetti, snow, fireworks, animation, particle system",
+    "author": {
+      "@type": "Person",
+      "name": "Raja Jain",
+      "url": "https://github.com/rajajain08"
+    },
+    "sameAs": [
+      "https://pub.dev/packages/particles_flutter",
+      "https://github.com/rajajain08/particles_flutter"
+    ]
+  }
+  </script>
+
+  <style>
+    html, body { height: 100%; margin: 0; background: #F7F4EE; }
+    /* Shown until Flutter paints its first frame, and to anything that does
+       not run the app at all (crawlers, link previews, AI agents). */
+    #about {
+      /* Flutter pins <body> while it boots, so this scrolls on its own. */
+      position: absolute; inset: 0; overflow: auto;
+      color: #1C1A17;
+      font: 16px/1.55 Georgia, 'Times New Roman', serif;
+    }
+    #about .page {
+      box-sizing: border-box;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 48px 28px 64px;
+    }
+    #about .kicker {
+      font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      letter-spacing: 2px; text-transform: uppercase; color: #8A4B2D;
+    }
+    #about h1 { font-size: 34px; line-height: 1.08; margin: 8px 0 12px; }
+    #about h2 { font-size: 19px; margin: 30px 0 8px; }
+    #about p, #about li { color: #4a453b; }
+    #about a { color: #8A4B2D; }
+    #about pre {
+      background: #1C1A17; color: #EDE9DF; border-radius: 12px;
+      padding: 14px 16px; overflow-x: auto;
+      font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    #about code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+    #about .loading {
+      display: flex; align-items: center; gap: 10px; margin: 18px 0 6px;
+      font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #6F6857;
+    }
+    #about .dot {
+      width: 8px; height: 8px; border-radius: 50%; background: #8A4B2D;
+      animation: pulse 1.1s ease-in-out infinite;
+    }
+    #about .dot:nth-child(2) { animation-delay: .18s; }
+    #about .dot:nth-child(3) { animation-delay: .36s; }
+    @keyframes pulse { 0%, 100% { opacity: .2; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
+    @media (prefers-reduced-motion: reduce) { #about .dot { animation: none; } }
+  </style>
 </head>
 <body>
+  <main id="about">
+   <div class="page">
+    <div class="kicker">A field guide to</div>
+    <h1>particles_flutter — particle effects for Flutter</h1>
+    <p>
+      <strong>particles_flutter</strong> is an open-source Flutter package for particle
+      animations: confetti, snow, rain, fireworks, floating hearts, sparkles, falling petals,
+      starfields, shooting stars, fireflies, bubbles, embers and connected
+      &ldquo;particle network&rdquo; backgrounds. Use a ready-made effect in one
+      line, or build your own with a fast particle engine that has physics, emitters,
+      trails and touch interaction. It runs on iOS, Android, web, macOS, Windows and Linux
+      and has no dependencies beyond Flutter.
+    </p>
+    <div class="loading" aria-live="polite">
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      <span>Loading the live demo&hellip;</span>
+    </div>
+
+    <h2>Install</h2>
+    <pre><code>flutter pub add particles_flutter</code></pre>
+
+    <h2>One-line effects</h2>
+    <pre><code>import 'package:particles_flutter/particles_flutter.dart';
+
+// Confetti over the whole screen, from anywhere in your app:
+showConfetti(context);
+
+// Wrap any widget; the effect is drawn over it and never blocks taps:
+const ParticleEffect.snow(child: MyPage())
+
+// Or let an effect fill its parent, as a layer in a Stack:
+const ParticleEffect.rain()
+const ParticleEffect.petals()
+const ParticleEffect.starfield()
+const ParticleEffect.shootingStars()
+const ParticleEffect.fireflies()
+const ParticleEffect.sparkles()
+const ParticleEffect.bubbles()
+const ParticleEffect.embers()
+const ParticleEffect.fire()
+const ParticleEffect.hearts()
+const ParticleEffect.network()
+const ParticleEffect.fireworks()
+const ParticleEffect.confetti()
+const ParticleEffect.emoji(emojis: ['❤️', '✨'], rising: true)
+const ParticleEffect.images(images: [AssetImage('assets/leaf.png')])</code></pre>
+
+    <h2>Custom particles</h2>
+    <pre><code>Particles(
+  boundType: BoundType.wrapAround,
+  particlePhysics: const ParticlePhysics(gravityScale: 20),
+  particles: List.generate(120, (_) =&gt; CircularParticle(
+    radius: 2,
+    color: Colors.white,
+    velocity: const Offset(10, 30), // pixels per second
+  )),
+)</code></pre>
+
+    <h2>What is in the package</h2>
+    <ul>
+      <li><code>ParticleEffect</code> — sixteen ready-made effects: snow, rain, confetti, fireworks, fire, hearts, sparkles, petals, starfield, shooting stars, fireflies, bubbles, embers, network, emoji and your own images.</li>
+      <li><code>showConfetti(context)</code> and <code>showParticleEffect</code> — play an effect over the whole screen from anywhere; it removes itself.</li>
+      <li><code>Particles</code> — the engine widget. Animates any list of particles; fills its parent; never blocks taps.</li>
+      <li>Shapes — circle, rectangle, rounded rectangle, triangle, oval, image, any path (stars, hearts), text and emoji, flipping confetti paper.</li>
+      <li>Lifetime animation — color, gradient, scale and opacity over a particle&rsquo;s life, plus motion trails and glow.</li>
+      <li><code>BurstEmitter</code> and <code>Emitter</code> — explosions on demand or on a schedule, and continuous streams from a point or region.</li>
+      <li><code>ParticlePhysics</code> — gravity, wind, drag, turbulence, steering and attractors that can follow the pointer.</li>
+      <li><code>ParticleInteraction</code> — taps and the mouse cursor push particles away.</li>
+      <li><code>ParticleShapeSampler</code> — arrange particles into text, icons or images.</li>
+    </ul>
+
+    <h2>Links</h2>
+    <ul>
+      <li><a href="https://pub.dev/packages/particles_flutter">particles_flutter on pub.dev</a> — install, API reference, changelog</li>
+      <li><a href="https://github.com/rajajain08/particles_flutter">Source code on GitHub</a> — issues and contributions welcome</li>
+      <li><a href="https://pub.dev/documentation/particles_flutter/latest/">API documentation</a></li>
+      <li><a href="llms.txt">llms.txt</a> and <a href="llms-full.txt">llms-full.txt</a> — the package explained for AI coding assistants</li>
+    </ul>
+
+    <noscript>
+      <p><strong>The live demo needs JavaScript.</strong> Everything above describes the package; the code samples work as written.</p>
+    </noscript>
+   </div>
+  </main>
+
+  <script>
+    // Hand the page over to the app once it has painted.
+    window.addEventListener('flutter-first-frame', function () {
+      var about = document.getElementById('about');
+      if (about) about.remove();
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

@@ -1,0 +1,553 @@
+# particles_flutter — complete reference for language models
+
+particles_flutter is a Flutter package for particle effects. Version 3.5.0. License BSD-2-Clause. No dependencies besides Flutter. Works on iOS, Android, web (JS and WASM), macOS, Windows, Linux.
+
+- pub.dev: https://pub.dev/packages/particles_flutter
+- Source: https://github.com/rajajain08/particles_flutter
+- Live demo: https://particles-flutter.vercel.app
+
+```sh
+flutter pub add particles_flutter
+```
+
+```dart
+import 'package:particles_flutter/particles_flutter.dart';
+```
+
+Minimum SDK: Flutter 3.27 / Dart 3.6.
+
+Everything in this file is exported by that single import. (Older split imports still work: `engine.dart`, `shapes.dart`, `physics.dart`, `interactions.dart`, `presets.dart`.)
+
+## Rules of thumb
+
+1. For a one-off celebration use `showConfetti(context)`: no widget, no controller, removes itself. If the request matches a preset (snow, rain, petals/leaves, stars, shooting stars, fireflies, sparkles, bubbles, embers, fire/flames, hearts, confetti, fireworks, connected dots / particles.js network, floating emoji, your own images), use `ParticleEffect`. Otherwise use `Particles` with a list of particles.
+2. `ParticleEffect(child: ...)` takes the size of its child and paints over it (`behind: true`: under it). Without a child, `ParticleEffect` and `Particles` fill their parent and need bounded constraints; typical placement: `Stack` + `Positioned.fill`. They draw no background.
+3. They never absorb pointer events (exception: `Particles.interaction` and `ParticleEffect.network(interactive: true)`). To detect taps on a particle area, wrap it in `GestureDetector(behavior: HitTestBehavior.opaque, ...)`.
+4. Units: logical pixels and seconds. `velocity` is px/s (+x right, +y down). `lifetime` is seconds. `rotationSpeed` is rad/s. Gravity/wind/turbulence/attractor strength are px/s². Angles are radians, clockwise from "right": 0 = right, pi/2 = down, -pi/2 = up.
+5. `Particles` captures its `particles` list once, at first layout (and whether there is a `particleEmitter` at all). Building the list inline in `build()` is safe. To replace the particle set, change the widget's `key`. Replacing elements of the same list instance in place works. Everything else is read live on rebuild: `particlePhysics`, `boundType`, the emitter's settings, `connectDots`, `connectionStyle`, `burstEmitters`, `paused`, `timeScale`, `onParticleExpired`.
+6. Keep a `BurstEmitterController` in a `State` field (not created inside `build`).
+7. Particles fired by a `BurstEmitter` must have a `lifetime`, and their `velocity` should be `Offset.zero` (the pattern sets it).
+8. Lifetime animations (`endColor`, `colorGradient`, `endScale`, `endOpacity`) only run on particles that have a `lifetime`.
+
+## ParticleEffect — ready-made effects
+
+`ParticleEffect` is a `StatefulWidget` with only named `const` constructors. `COMMON` below stands for:
+
+```dart
+int? count, List<Color>? colors, double speed = 1, double scale = 1, bool paused = false, int? seed, double? width, double? height, Widget? child, bool behind = false
+```
+
+```dart
+const ParticleEffect.snow({Key? key, double wind = 0, COMMON})
+const ParticleEffect.rain({Key? key, double wind = 0, COMMON})
+const ParticleEffect.petals({Key? key, double wind = 0, COMMON})
+const ParticleEffect.starfield({Key? key, COMMON})
+const ParticleEffect.shootingStars({Key? key, COMMON})
+const ParticleEffect.fireflies({Key? key, COMMON})
+const ParticleEffect.sparkles({Key? key, COMMON})
+const ParticleEffect.bubbles({Key? key, COMMON})
+const ParticleEffect.embers({Key? key, COMMON})
+const ParticleEffect.fire({Key? key, COMMON})
+const ParticleEffect.hearts({Key? key, BurstEmitterController? controller, bool? autoPlay, int popCount = 6, VoidCallback? onComplete, COMMON})
+const ParticleEffect.confetti({Key? key, BurstEmitterController? controller, bool? autoPlay, ConfettiStyle style = ConfettiStyle.cannons, Alignment origin = const Alignment(0, -0.2), List<Path>? shapes, VoidCallback? onComplete, COMMON})
+const ParticleEffect.fireworks({Key? key, BurstEmitterController? controller, bool? autoPlay, VoidCallback? onComplete, COMMON})
+const ParticleEffect.network({Key? key, bool interactive = true, Color? lineColor, double connectDistance = 130, COMMON})
+const ParticleEffect.emoji({Key? key, required List<String> emojis, bool rising = false, TextStyle? textStyle, BurstEmitterController? controller, bool? autoPlay, int popCount = 5, VoidCallback? onComplete, COMMON without colors})
+const ParticleEffect.images({Key? key, required List<ImageProvider> images, bool rising = false, double imageSize = 28, COMMON without colors})
+```
+
+Shared options:
+
+- `child`: a widget to decorate. The effect takes the child's size and is painted over it without blocking its taps. `behind: true` paints the effect under the child (the child must then not paint an opaque background). With a child, `width`/`height` are ignored.
+- `count`: number of particles (never negative; 0 shows nothing). `null` picks a density that suits the widget's size. For confetti it is pieces per volley (default 140); for fireworks sparks per shell (default 70); for shootingStars the number of launchers (default 3).
+- `colors`: palette to choose from; `null` uses the effect's default. Default palettes assume a dark background for snow, rain, starfield, shootingStars, fireflies, sparkles, bubbles, embers, fireworks and network (white/light particles); confetti is multi-colored, hearts and petals are pinks.
+- `speed`: time multiplier (0.5 = half speed).
+- `scale`: particle size multiplier.
+- `paused`: freeze; schedules no frames while true.
+- `seed`: fixed seed for reproducible output (golden tests).
+- `width` / `height`: fixed size; `null` fills the parent.
+
+Effect-specific:
+
+- `wind` (snow, rain, petals): sideways speed in px/s; negative goes left.
+- `controller` (confetti, fireworks, hearts, emoji): fire on demand with `trigger()` / `trigger(at: Offset)` (`at` is in the effect's own coordinates). `controller.clear()` removes what is on screen.
+- `autoPlay`: whether the effect plays by itself — confetti fires once when first shown (once per widget, not again when an option changes); fireworks runs the automatic show; hearts and emoji keep drifting. DEFAULT: `true` when no `controller` is passed, `false` when one is. So `ParticleEffect.confetti(controller: c)` waits for `c.trigger()`; pass `autoPlay: true` as well to get both.
+- `popCount` (hearts, emoji): how many each `controller.trigger()` pops (defaults 6 and 5).
+- Options are live: rebuilding an effect with a different `count`, `colors`, `wind`, `scale`, … adapts the running scene in place (no restart, nothing replays). `shapes` and `images` are read when the effect starts. A different `seed` or a new `key` starts it over.
+- `onComplete` (confetti, fireworks, hearts, emoji): called when the last particle of a volley/shell/pop has gone and nothing is queued. Never called while a fireworks show runs by itself.
+- `style` (confetti): `ConfettiStyle.cannons` (two cannons in the bottom corners), `ConfettiStyle.burst` (one radial pop at `origin`, or at the `at:` point of a trigger) or `ConfettiStyle.rain` (a shower from above the top edge lasting a few seconds).
+- `origin` (confetti burst): `Alignment` of the pop within the widget.
+- `shapes` (confetti): `List<Path>` to cut the paper into, e.g. `[ParticlePaths.star(radius: 7), ParticlePaths.heart(radius: 7)]`. Paths must be centered on the origin.
+- hearts: without a controller a stream rises from the bottom edge; with a `controller`, each trigger pops a cluster that floats up and fades (default spot: bottom center).
+- `network` wrapped around a `child` and painted over it leaves every tap to the child (it is only interactive when `behind: true` or without a child).
+- `interactive` (network): taps and mouse hover push the dots; the effect then takes tap gestures on its area. Set `false` when it sits above tappable widgets.
+- `lineColor`, `connectDistance` (network): line color and the distance (px) under which dots are joined.
+- `emojis`, `rising`, `textStyle` (emoji): the strings to draw, whether they float up instead of falling, and a text style (e.g. font family).
+- `images`, `imageSize`, `rising` (images): any `ImageProvider`s (`AssetImage`, `NetworkImage`, …), loaded by the effect (it draws nothing until they are ready); `imageSize` is the longer side in logical px.
+- `petals`: cherry blossom by default; pass oranges and browns as `colors` for autumn leaves.
+- `fire`: flames along the bottom edge of the widget, drawn with additive blending; made for dark backgrounds. `colors` is the gradient a flame cools through, hottest first. A narrow box is a campfire, full width a wall of flame.
+- `shootingStars`: occasional streaks only; stack it over `ParticleEffect.starfield()` for a full night sky.
+
+### Play an effect over the whole screen (no widget in the tree)
+
+```dart
+ParticleOverlayHandle showConfetti(BuildContext context, {Offset? at, ConfettiStyle? style, int? count, List<Color>? colors, List<Path>? shapes, double speed = 1, double scale = 1, int? seed, bool rootOverlay = true})
+ParticleOverlayHandle showParticleEffect(BuildContext context, ParticleEffect effect, {Duration? duration, Duration fadeOutDuration = const Duration(milliseconds: 400), bool rootOverlay = true})
+
+class ParticleOverlayHandle {
+  bool get isActive;                 // still on screen?
+  Future<void> get done;             // completes when it has been removed
+  void dismiss({bool fade = true});  // end it early
+}
+```
+
+- Both insert an `OverlayEntry` into the root `Overlay`, above every route and dialog, and never block touches. `context` must be below a `MaterialApp`/`CupertinoApp`/`WidgetsApp` (any widget's build context).
+- `showConfetti`: removes itself when the last piece has gone. `at` is a GLOBAL position (e.g. `TapDownDetails.globalPosition`) and implies `ConfettiStyle.burst`; `style: ConfettiStyle.burst` without `at` pops from the center of the widget that `context` belongs to; the default is `ConfettiStyle.cannons`.
+- `showParticleEffect`: an auto-playing confetti effect stays until it has finished; any other effect stays for `duration` (default 5 s) and then fades out over `fadeOutDuration`.
+- Both are safe to call from `initState`/`build` (the effect appears right after the frame).
+
+```dart
+FilledButton(
+  onPressed: () => showConfetti(context),
+  child: const Text('Place order'),
+)
+
+GestureDetector(
+  onTapDown: (details) => showConfetti(context, at: details.globalPosition),
+  child: const Text('Tap me'),
+)
+
+showParticleEffect(context, const ParticleEffect.snow(), duration: const Duration(seconds: 5));
+
+final handle = showConfetti(context, style: ConfettiStyle.rain);
+await handle.done; // the celebration is over
+```
+
+### Snow over a page
+
+```dart
+const ParticleEffect.snow(
+  child: Scaffold(
+    backgroundColor: Color(0xFF0B1026),
+    body: Center(child: Text('Hello', style: TextStyle(color: Colors.white))),
+  ),
+)
+```
+
+### Hearts (or emoji reactions) when a button is tapped
+
+```dart
+final likes = BurstEmitterController(); // a State field
+
+ParticleEffect.hearts(
+  controller: likes, // with a controller: pops on demand only
+  child: IconButton(icon: const Icon(Icons.favorite), onPressed: likes.trigger),
+)
+
+// Same idea with emoji:
+ParticleEffect.emoji(emojis: const ['👍', '🔥'], controller: reactions)
+```
+
+### Snow background
+
+```dart
+Scaffold(
+  backgroundColor: const Color(0xFF0B1026),
+  body: Stack(
+    children: [
+      const Positioned.fill(child: ParticleEffect.snow()),
+      const Center(child: Text('Hello', style: TextStyle(color: Colors.white))),
+    ],
+  ),
+)
+```
+
+### Confetti inside one part of the layout (complete widget)
+
+The shortest way to celebrate is `showConfetti(context)` (above). Use a controller when the confetti must stay inside a particular widget:
+
+```dart
+class PayButton extends StatefulWidget {
+  const PayButton({super.key});
+
+  @override
+  State<PayButton> createState() => _PayButtonState();
+}
+
+class _PayButtonState extends State<PayButton> {
+  final _confetti = BurstEmitterController();
+
+  @override
+  Widget build(BuildContext context) {
+    return ParticleEffect.confetti(
+      controller: _confetti, // with a controller it waits for trigger()
+      child: Center(
+        child: FilledButton(
+          onPressed: _confetti.trigger,
+          child: const Text('Pay'),
+        ),
+      ),
+    );
+  }
+}
+```
+
+To celebrate as soon as a success screen opens, wrap the screen: `ParticleEffect.confetti(child: screen)` — without a controller it fires once by itself. Or call `showConfetti(context)` in `initState`.
+
+### Fireworks at the tap point
+
+```dart
+final shells = BurstEmitterController(); // a State field
+
+GestureDetector(
+  behavior: HitTestBehavior.opaque,
+  onTapDown: (details) => shells.trigger(at: details.localPosition),
+  child: ParticleEffect.fireworks(controller: shells), // add autoPlay: true to keep the automatic show running too
+)
+```
+
+## Particles — the engine widget
+
+```dart
+const Particles({
+  Key? key,
+  required List<Particle> particles,
+  double? height,                       // null = fill parent
+  double? width,                        // null = fill parent
+  bool connectDots = false,
+  ConnectionStyle connectionStyle = const ConnectionStyle(),
+  Emitter? particleEmitter,
+  ParticlePhysics? particlePhysics,
+  BoundType boundType = BoundType.None, // same as BoundType.none
+  ParticleInteraction? interaction,
+  List<BurstEmitter> burstEmitters = const [],
+  void Function(Particle particle)? onParticleExpired,
+  VoidCallback? onBurstsComplete,       // burst emitters went from busy to empty
+  bool paused = false,
+  double timeScale = 1.0,
+  Clip clipBehavior = Clip.none,
+  Random? random,
+  bool batched = true,                  // draw runs of 32+ plain circles, rectangles and confetti in one GPU batch
+  BlendMode blendMode = BlendMode.srcOver, // BlendMode.plus = additive (fire, sparks, neon)
+})
+```
+
+Behaviour:
+
+- Particles without a `startPosition` are scattered uniformly over the canvas (or released by `particleEmitter`).
+- A particle whose `lifetime` ends triggers `onParticleExpired`, then respawns (at the emitter if it `recycles`, otherwise at a random position) so the particle count stays constant.
+- Without explicit `width` and `height` the widget uses a `LayoutBuilder`, so it cannot be placed inside `IntrinsicWidth`/`IntrinsicHeight`.
+- One frame advances time by at most 0.1 s.
+- The widget stops ticking when its route is covered, when `TickerMode` is disabled, and while `paused`.
+
+```dart
+final rng = Random();
+
+Particles(
+  boundType: BoundType.wrapAround,
+  particles: List.generate(
+    120,
+    (_) => CircularParticle(
+      radius: rng.nextDouble() * 2 + 0.5,
+      color: Colors.white70,
+      velocity: Offset((rng.nextDouble() - 0.5) * 40, (rng.nextDouble() - 0.5) * 40),
+    ),
+  ),
+)
+```
+
+### BoundType
+
+`enum BoundType { None, WrapAround, Bounce }` with aliases `BoundType.none`, `BoundType.wrapAround`, `BoundType.bounce`.
+
+- `none`: particles leave the canvas (a recycling `Emitter` sends them back to itself).
+- `wrapAround`: exit one edge, re-enter from the opposite edge.
+- `bounce`: reflect off the edges.
+
+### ConnectionStyle (for `connectDots: true`)
+
+```dart
+const ConnectionStyle({double maxDistance = 110, Color? color, double strokeWidth = 1.2, bool distanceFade = true})
+```
+
+`color: null` uses the particle's color.
+
+## Particle — common parameters
+
+`Particle` is abstract. Every shape accepts these named parameters:
+
+```dart
+required Color color,
+required Offset velocity,          // px/s
+double rotationSpeed = 0,          // rad/s
+Offset? startPosition,             // null = random / emitter
+double? lifetime,                  // seconds; null = lives forever
+Color? endColor,                   // color at end of life
+List<Color>? colorGradient,        // 2+ colors over the lifetime (wins over endColor)
+Curve colorCurve = Curves.linear,
+double startScale = 1.0,
+double? endScale,
+Curve scaleCurve = Curves.linear,
+double startOpacity = 1.0,
+double? endOpacity,                // startOpacity 0 AND endOpacity 0 = fade in, peak mid-life, fade out
+Curve opacityCurve = Curves.linear,
+bool trailEnabled = false,
+int trailLength = 10,
+bool trailFade = true,
+double trailWidth = 3.0,
+```
+
+Runtime properties (read/write): `position`, `currentVelocity`, `rotation`, `age`. Read-only: `currentColor`, `currentScale`, `currentOpacity`, `paintColor`, `lifetimeProgress`, `isExpired`. Legacy setters `updatePosition`, `updateVelocity`, `updateRotation`, `updateAge` still exist.
+
+## Shapes
+
+```dart
+CircularParticle({required double radius, double glowSigma = 0, double strokeWidth = 0, ...common})
+RectangularParticle({required double width, required double height, ...common})
+RoundRectangularParticle({required double width, required double height, required double cornerRadius, ...common})
+TriangularParticle({required double width, required double height, ...common})
+OvoidalParticle({required double width, required double height, ...common})
+CircularParticle.soft({required double radius, double softness = 0.6, ...common}) // an edgeless puff: fire, smoke, fog
+ImageParticle({required ui.Image particleImage, required double width, required double height, FilterQuality filterQuality = FilterQuality.low, ...common})
+ImageParticle.ratio({required ui.Image particleImage, required double sizeRatio, FilterQuality filterQuality = FilterQuality.low, ...common})
+static Future<ui.Image> ImageParticle.loadImage(ImageProvider provider, {ImageConfiguration configuration = ImageConfiguration.empty}) // e.g. await ImageParticle.loadImage(const AssetImage('assets/leaf.png'))
+PathParticle({required Path path, double strokeWidth = 0, ...common})   // path centered on the origin
+TextParticle({required String text, required Offset velocity, double fontSize = 24, TextStyle? style, Color? color, ...common except color-over-lifetime})
+ConfettiParticle({required double width, required double height, double flipSpeed = 8, double flipPhase = 0, double cornerRadius = 1, ...common except trails})
+ConfettiParticle.shape({required Path path, double flipSpeed = 8, double flipPhase = 0, ...common except trails}) // a tumbling star, heart, petal, leaf
+```
+
+- `CircularParticle.glowSigma > 0` draws a blurred halo. In a run of 32+ plain circles it is batched and costs almost nothing; in smaller groups it is a blur per particle per frame. `strokeWidth > 0` draws a ring instead of a disc.
+- `ParticlePaths` builds origin-centered paths: `ParticlePaths.star({double radius = 8, int points = 5, double innerRatio = 0.45})`, `.heart({double radius = 8})`, `.petal({double radius = 6})`, `.polygon({double radius = 8, int sides = 6})`, `.sparkle({double radius = 8, double pinch = 0.18})`, `.snowflake({double radius = 8})` (stroke it: give the `PathParticle` a `strokeWidth`).
+- `TextParticle` is the way to draw emoji: `TextParticle(text: '🎉', fontSize: 28, velocity: const Offset(0, 60))`.
+- `ImageParticle` takes a decoded `dart:ui` `Image`; only the alpha of `color` is applied.
+
+### Custom shape
+
+```dart
+class PlusParticle extends Particle {
+  PlusParticle({required super.color, required super.velocity, super.lifetime});
+
+  @override
+  void drawParticle(Canvas canvas, Size size) {
+    // The canvas is already translated to the particle, rotated and scaled.
+    final paint = Paint()
+      ..color = paintColor
+      ..strokeWidth = 2;
+    canvas.drawLine(const Offset(-5, 0), const Offset(5, 0), paint);
+    canvas.drawLine(const Offset(0, -5), const Offset(0, 5), paint);
+  }
+}
+```
+
+## ParticlePhysics and Attractor
+
+```dart
+const ParticlePhysics({
+  double gravityScale = 9.8,        // px/s² downward; negative rises; 0 = none
+  List<Attractor> attractors = const [],
+  double? maxSpeed,                 // px/s cap
+  Offset wind = Offset.zero,        // px/s² constant acceleration
+  double drag = 0,                  // air resistance, ~fraction of speed lost per second
+  double turbulence = 0,            // px/s² strength of a drifting swirl field
+  double turbulenceScale = 140,     // size of the swirls in px
+  double steering = 0,              // per-second pull back toward each particle's initial velocity
+})
+
+const Attractor({
+  required Offset Function() position, // evaluated every frame
+  required double strength,            // px/s²; positive pulls, negative pushes
+  required double radius,              // px; no effect beyond it
+})
+```
+
+Used as `Particles(particlePhysics: ...)` for the main list and `BurstEmitter(physics: ...)` for bursts. Typical values: snow `gravityScale: 0, turbulence: 22, steering: 0.9`; confetti `gravityScale: 480, drag: 2.2, turbulence: 110`; fireworks sparks `gravityScale: 95, drag: 1.7`.
+
+```dart
+Offset pointer = Offset.zero; // updated by a Listener
+
+ParticlePhysics(
+  gravityScale: 0,
+  maxSpeed: 320,
+  steering: 0.6,
+  attractors: [
+    Attractor(position: () => pointer, strength: 2400, radius: 260),
+  ],
+)
+```
+
+## Emitter — release the main list over time
+
+```dart
+const Emitter({
+  required Offset startPosition,
+  double startPositionRadius = 0,
+  int clusterSize = 1,
+  Duration delay = Duration.zero,
+  bool recycles = false,
+})
+
+const Emitter.area({
+  required Rect Function(Size size) area, // rectangle computed from the canvas size
+  int clusterSize = 1,
+  Duration delay = Duration.zero,
+  bool recycles = false,
+})
+```
+
+`recycles: true` sends particles back to the emitter when they leave the canvas (needs `BoundType.none`) or outlive their lifetime — an endless stream.
+
+```dart
+// A fountain from the bottom center.
+Particles(
+  boundType: BoundType.none,
+  particlePhysics: const ParticlePhysics(gravityScale: 500),
+  particleEmitter: Emitter.area(
+    area: (size) => Rect.fromLTWH(size.width / 2 - 6, size.height, 12, 1),
+    clusterSize: 3,
+    delay: const Duration(milliseconds: 40),
+    recycles: true,
+  ),
+  particles: List.generate(
+    160,
+    (_) => CircularParticle(
+      radius: 2.5,
+      color: Colors.lightBlueAccent,
+      velocity: Offset(rng.nextDouble() * 120 - 60, -520 - rng.nextDouble() * 120),
+    ),
+  ),
+)
+```
+
+## BurstEmitter — explosions
+
+```dart
+BurstEmitter({
+  Offset Function(Size size)? position,                 // default: canvas center; evaluated per burst
+  Rect Function(Size size)? area,                       // spawn each particle at a random point of this rect instead
+  required int particleCount,
+  required Particle Function(int index, int total) particleFactory,
+  BurstPattern pattern = const RadialBurst(),
+  Duration initialDelay = Duration.zero,
+  int repeatCount = 1,                                  // 0 = repeat forever
+  Duration repeatInterval = Duration.zero,
+  double positionRadius = 0.0,
+  ParticlePhysics? physics,
+  bool enableTrails = false,
+  BurstEmitterController? controller,
+  int maxPoolSize = 500,                                // must be >= particleCount
+})
+```
+
+- Without `controller`: fires automatically — once after `initialDelay`, `repeatCount` times in total, `repeatInterval` apart.
+- With `controller`: fires only when `controller.trigger()` is called.
+- `emitter.trigger({Offset? at})` queues one burst on that emitter alone, with or without a controller.
+- `Emitter.burst(...)` is a factory with the same arguments.
+- Not `const`. Emitters may be created once (e.g. in `initState`) or inline in `build`: when a rebuild passes a new list of the same length, each new emitter takes over from the one in its place (particles in flight, pending triggers and the schedule carry on).
+- `emitter.isIdle`: nothing alive, queued or scheduled. `emitter.clear()`: remove its particles now.
+
+```dart
+class BurstEmitterController {
+  void trigger({Offset? at}); // one burst on every attached emitter; `at` overrides the emitter position
+  void clear();               // remove every particle on screen now; keeps working
+  void stop();                // ignore triggers until reset()
+  void reset();
+  bool get isStopped;
+  bool get hasPendingTrigger;
+}
+```
+
+Patterns:
+
+```dart
+const RadialBurst({double minSpeed = 100, double maxSpeed = 300})
+const ConeBurst({double angle = -pi / 2, double spread = pi / 4, double minSpeed = 100, double maxSpeed = 300}) // spread is the half-angle
+const DirectionalBurst({double angle = -pi / 2, double spreadVariance = 0.2, double minSpeed = 100, double maxSpeed = 300})
+CustomBurst(Offset Function(int index, int total) velocityBuilder)
+```
+
+```dart
+final sparks = BurstEmitterController(); // a State field
+
+GestureDetector(
+  behavior: HitTestBehavior.opaque,
+  onTapDown: (details) => sparks.trigger(at: details.localPosition),
+  child: Particles(
+    particles: const [],
+    burstEmitters: [
+      BurstEmitter(
+        controller: sparks,
+        particleCount: 40,
+        pattern: const RadialBurst(minSpeed: 80, maxSpeed: 260),
+        physics: const ParticlePhysics(gravityScale: 300, drag: 1),
+        particleFactory: (index, total) => CircularParticle(
+          radius: 3,
+          color: Colors.amber,
+          velocity: Offset.zero,
+          lifetime: 1.2,
+          endScale: 0,
+          endOpacity: 0,
+        ),
+      ),
+    ],
+  ),
+)
+```
+
+## ParticleInteraction — tap and hover push
+
+```dart
+const ParticleInteraction({
+  Key? key,
+  bool onTapAnimation = true,
+  double awayRadius = 100,
+  Duration awayAnimationDuration = const Duration(milliseconds: 600),
+  Curve awayAnimationCurve = Curves.easeIn,
+  bool enableHover = false,
+  double? hoverRadius,           // default: awayRadius
+})
+```
+
+Pass it as `Particles(interaction: ...)`. It affects the main particle list (not burst particles) and takes tap gestures over the canvas.
+
+## ParticleShapeSampler — particles in the shape of text, icons, images
+
+```dart
+static Future<List<Offset>> fromText(String text, {TextStyle style = const TextStyle(fontSize: 96, color: Color(0xFFFFFFFF)), Offset offset = Offset.zero, double step = 4, int? maxPoints, int alphaThreshold = 32, Random? random})
+static Future<List<Offset>> fromIcon(IconData icon, {double size = 160, Offset offset = Offset.zero, double step = 4, int? maxPoints, int alphaThreshold = 32, Random? random})
+static Future<List<Offset>> fromImage(ui.Image image, {Offset offset = Offset.zero, double step = 4, int? maxPoints, int alphaThreshold = 32, Random? random})
+static List<Offset> centered(List<Offset> points, Size within)
+```
+
+Points are relative to the top-left of the rendered text/image. Use each as a particle's `startPosition` (with `velocity: Offset.zero` the particles hold the shape). In `testWidgets`, call the async methods inside `tester.runAsync`.
+
+```dart
+final points = await ParticleShapeSampler.fromText(
+  'HELLO',
+  style: const TextStyle(fontSize: 120, fontWeight: FontWeight.bold),
+  step: 3,
+  maxPoints: 900,
+);
+
+final particles = [
+  for (final point in ParticleShapeSampler.centered(points, canvasSize))
+    CircularParticle(radius: 1.4, color: Colors.white, velocity: Offset.zero, startPosition: point),
+];
+```
+
+## Common mistakes
+
+- Nothing visible: the widget has no size (unbounded or zero constraints), or the particle color matches the background. Wrap in `Positioned.fill` / `SizedBox.expand` / `Expanded`.
+- Taps on a wrapping `GestureDetector` do nothing: add `behavior: HitTestBehavior.opaque`.
+- Particles don't change after `setState`: the list is captured once. Change the widget `key`, or mutate the same list instance.
+- Burst particles never disappear / pool fills up: give them a `lifetime`.
+- Confetti fires immediately when it should wait: give it a `controller` (or `autoPlay: false`). Confetti does nothing when it should fire on open: it has a controller, so add `autoPlay: true` or call `controller.trigger()`.
+- `showConfetti(context, at: ...)` takes a GLOBAL position (`details.globalPosition`); `controller.trigger(at: ...)` takes a position local to the effect (`details.localPosition`).
+- A controller created inside `build` loses its triggers on rebuild: keep it in a `State` field.
+- Fade/scale/color animation does nothing: the particle has no `lifetime`.
+- Using `withOpacity` on colors triggers deprecation warnings on current Flutter: use `color.withValues(alpha: 0.5)`.
+
+## Accessibility and testing
+
+- Reduce motion: `ParticleEffect.snow(paused: MediaQuery.disableAnimationsOf(context))`.
+- Tests: plain `tester.pump(duration)` works; no pending timers are left. Use `seed:` (effects) or `random: Random(42)` (`Particles`) for reproducible output. Pump several short frames rather than one long one (each frame advances at most 0.1 s).

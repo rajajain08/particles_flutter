@@ -10,7 +10,8 @@ class Specimen {
     this.subtitle = '',
   });
 
-  /// 1-based specimen number, shown as `01`, `02`, ...
+  /// Specimen number, shown as `01`, `02`, ... (`00` is the shelf of
+  /// ready-made effects that opens the guide).
   final int number;
 
   /// Index/list title, e.g. "Checkout success".

@@ -19,11 +19,39 @@ class FieldNotes {
 }
 
 const Map<int, FieldNotes> fieldNotes = {
+  0: FieldNotes(
+    what: 'The effects everyone asks for, already built. Each is one '
+        'constructor on ParticleEffect that fills whatever space it is '
+        'given and draws only the particles, so it layers over any '
+        'background. Confetti and fireworks take a controller so your code '
+        'decides when they fire.',
+    snippet: '''
+import 'package:particles_flutter/particles_flutter.dart';
+
+Stack(
+  children: [
+    const Positioned.fill(
+      child: ColoredBox(color: Color(0xFF0B1026)),
+    ),
+    const Positioned.fill(
+      child: ParticleEffect.snow(),
+    ),
+    yourContent,
+  ],
+);''',
+    apis: [
+      ('ParticleEffect.snow()', 'also rain, starfield, fireflies, bubbles, embers'),
+      ('.confetti(controller:)', 'trigger() fires it — on success, on a win'),
+      ('.fireworks(controller:)', 'trigger(at: point) launches a shell there'),
+      ('.network()', 'connected dots that part around the pointer'),
+      ('count / colors / speed', 'tune any preset without leaving the line'),
+    ],
+  ),
   1: FieldNotes(
     what: 'Three confetti cannons on one tap: two crossing streams from the '
-        'bottom corners plus a pop from the checkmark. Each cannon needs its '
-        'own controller — a trigger is consumed by the first emitter that '
-        'sees it.',
+        'bottom corners plus a pop from the checkmark. One controller can '
+        'fire any number of emitters; here each cannon has its own so the '
+        'volley can roll left, right, center.',
     snippet: '''
 final cannon = BurstEmitterController();
 
@@ -44,7 +72,7 @@ cannon.trigger();''',
     apis: [
       ('Emitter.burst', 'fire a fixed count of particles on demand'),
       ('ConeBurst', 'velocities inside a cone: angle, spread, speed range'),
-      ('BurstEmitterController', 'trigger() replays the burst — one per emitter'),
+      ('BurstEmitterController', 'trigger() fires every emitter it is given to'),
       ('gravityScale', 'per-burst gravity: paper drifts, stones drop'),
     ],
   ),
@@ -169,7 +197,7 @@ Particles(
         lifetime: 6,
         startOpacity: 0, endOpacity: 0,
         startPosition: randomSpot(),
-      )..updateVelocity = const Offset(0, -24);
+      );
     });
   },
 );''',

@@ -1,4 +1,5 @@
 import 'specimen.dart';
+import '../scenes/shelf_scene.dart';
 import '../scenes/checkout_scene.dart';
 import '../scenes/weather_scene.dart';
 import '../scenes/streak_scene.dart';
@@ -13,6 +14,7 @@ import '../scenes/focus_scene.dart';
 
 /// All specimens, in guide order.
 final List<Specimen> specimens = [
+  shelfSpecimen,
   checkoutSpecimen,
   weatherSpecimen,
   streakSpecimen,

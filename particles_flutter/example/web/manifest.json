@@ -1,12 +1,13 @@
 {
-    "name": "example",
-    "short_name": "example",
+    "name": "particles_flutter — particle effects for Flutter",
+    "short_name": "Particles",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#F7F4EE",
+    "theme_color": "#F7F4EE",
+    "description": "Live demo of particles_flutter: one-line confetti, snow, fireworks, hearts, sparkles and animated particle backgrounds, plus a customisable particle engine for Flutter.",
+    "orientation": "any",
+    "categories": ["developer", "utilities"],
     "prefer_related_applications": false,
     "icons": [
         {

@@ -179,7 +179,7 @@ class _PhotoFieldState extends State<_PhotoField> {
         photoNumber >= _collectionSize ? 1 : photoNumber + 1;
 
     final side = 56 + _rng.nextDouble() * 20;
-    final particle = ImageParticle(
+    return ImageParticle(
       particleImage: images[(photoNumber - 1) % images.length],
       width: side,
       height: side,
@@ -198,10 +198,6 @@ class _PhotoFieldState extends State<_PhotoField> {
       endOpacity: 0,
       opacityCurve: Curves.easeInOut,
     );
-    // Slots swapped in after init never pass through the engine's velocity
-    // seeding, so prime the live velocity here.
-    particle.updateVelocity = particle.velocity;
-    return particle;
   }
 
   void _onParticleExpired(Particle particle) {

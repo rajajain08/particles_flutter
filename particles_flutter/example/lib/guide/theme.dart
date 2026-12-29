@@ -16,8 +16,9 @@ abstract class GuideTheme {
   static const mutedInk = Color(0xFF6F6857);
   static const faintInk = Color(0xFFA49B86);
 
-  // Specimen dot colors, by specimen number (1-based).
+  // Specimen dot colors, by specimen number (0 is the ready-made shelf).
   static const dotColors = <int, Color>{
+    0: Color(0xFF8A4B2D),
     1: Color(0xFFD94F30),
     2: Color(0xFF3D7DC4),
     3: Color(0xFFC98A1B),

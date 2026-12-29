@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'package:example/guide/index_screen.dart';
 import 'package:example/scenes/checkout_scene.dart';
+import 'package:example/scenes/shelf_scene.dart';
 
 /// Dev-aid snapshots: render screens at fixed moments so layout and particle
 /// motion can be inspected as images. Not named *_test.dart on purpose — run
@@ -52,6 +53,24 @@ void main() {
         );
       });
     }
+  });
+
+  group('shelf', () {
+    testWidgets('phone', (tester) async {
+      await setSurface(tester, const Size(390, 844));
+      await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Scaffold(
+          body: Builder(builder: (context) => shelfSpecimen.builder(context)),
+        ),
+      ));
+      await tester.pump();
+      await tick(tester, 1500);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('snapshots/shelf_phone.png'),
+      );
+    });
   });
 
   group('index', () {

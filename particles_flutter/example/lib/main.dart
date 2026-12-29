@@ -12,7 +12,8 @@ class FieldGuideApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Particles in the Wild',
+      // Also the browser tab title on the web, so say what the page is.
+      title: 'particles_flutter — particle effects for Flutter (live demo)',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         scaffoldBackgroundColor: GuideTheme.paper,

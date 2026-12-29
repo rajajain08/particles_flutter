@@ -77,9 +77,8 @@ class _CheckoutStage extends StatefulWidget {
 class _CheckoutStageState extends State<_CheckoutStage> {
   final _rng = Random();
 
-  // One controller per cannon: a controller's trigger is CONSUMED by the
-  // first emitter that ticks, so a shared controller would fire only one of
-  // the three.
+  // One controller per cannon so the volley can be staggered. (A single
+  // controller given to all three would fire them together.)
   final _leftCannon = BurstEmitterController();
   final _rightCannon = BurstEmitterController();
   final _centerPop = BurstEmitterController();
@@ -91,7 +90,7 @@ class _CheckoutStageState extends State<_CheckoutStage> {
   @override
   void initState() {
     super.initState();
-    // Three cannons on one controller: two crossing streams from the bottom
+    // Three cannons: two crossing streams from the bottom
     // corners (the classic payment-success shape) plus a soft pop from the
     // check itself. Drifting-paper gravity throughout.
     const cannonPhysics = ParticlePhysics(gravityScale: 260);
@@ -161,8 +160,8 @@ class _CheckoutStageState extends State<_CheckoutStage> {
     // +/- 3.5 rad/s.
     final spin = 1.2 + _rng.nextDouble() * 2.3;
     var color = _confettiColors[index % _confettiColors.length];
-    // A third of the pieces are pastel — pre-blended against white, since
-    // the lifetime fade replaces a color's own alpha every frame.
+    // A third of the pieces are pastel — blended against the white sheet so
+    // they stay solid paper rather than see-through.
     if (index % 3 == 0) {
       color = Color.alphaBlend(color.withValues(alpha: 0.55), Colors.white);
     }

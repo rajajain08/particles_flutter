@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://particles-flutter.vercel.app/sitemap.xml

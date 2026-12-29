@@ -1,0 +1,33 @@
+# particles_flutter
+
+> particles_flutter is a Flutter package (pub.dev) for particle effects: one-line confetti, snow, rain, fireworks, floating hearts, sparkles, petals, starfield, shooting stars, fireflies, bubbles, embers, particle-network, emoji and image effects, plus a customisable particle engine with shapes, lifetime animation, physics, emitters, bursts and touch interaction. Pure Dart/Flutter, no other dependencies, all platforms including web. BSD-2-Clause.
+
+Install with `flutter pub add particles_flutter` and import `package:particles_flutter/particles_flutter.dart`. Requires Flutter 3.27+ (Dart 3.6+). Current version: 3.5.0.
+
+The essentials for writing code with it:
+
+- One-off celebration from anywhere: `showConfetti(context)`. It plays over the whole screen and removes itself. `showParticleEffect(context, effect, duration: ...)` does that for any effect.
+- Prefer a preset when one fits: `const ParticleEffect.snow()`, `.rain()`, `.petals()`, `.starfield()`, `.shootingStars()`, `.fireflies()`, `.sparkles()`, `.bubbles()`, `.embers()`, `.fire()`, `.hearts()`, `.network()`, `.fireworks()`, `.confetti()`, `.emoji(emojis: [...])`, `.images(images: [...])`.
+- Give an effect a `child` to draw it over that widget (`behind: true` draws it underneath). Without a child it fills its parent and needs bounded constraints: put it in a `Stack` inside `Positioned.fill`. It draws no background and never blocks taps.
+- Confetti, fireworks, hearts and emoji on demand inside a layout: keep a `BurstEmitterController` in `State`, pass it as `controller:`, call `controller.trigger()` or `controller.trigger(at: offset)`. With a controller the effect waits for `trigger()`; without one it plays by itself (`autoPlay` overrides either way). `onComplete` reports the end; `controller.clear()` removes what is on screen.
+- Custom scenes: `Particles(particles: [...])`. Units are logical pixels and seconds (velocity px/s, lifetime s, rotation rad/s, gravity px/s²).
+- `Particles` reads its particle list once; give the widget a new `key` to swap the list. `particlePhysics`, `paused` and `timeScale` update live.
+- A `GestureDetector` wrapped around particles needs `behavior: HitTestBehavior.opaque`, because the particle canvas lets pointer events through.
+
+## Docs
+
+- [Full API reference for LLMs](https://particles-flutter.vercel.app/llms-full.txt): every public class, constructor parameter and default, with working examples, in one file
+- [README](https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/README.md): overview, effect gallery, recipes, parameter tables, FAQ
+- [Examples](https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/example/example.md): copy-paste snippets, including a complete minimal app
+- [API docs](https://pub.dev/documentation/particles_flutter/latest/): generated dartdoc for every symbol
+- [Changelog](https://raw.githubusercontent.com/rajajain08/particles_flutter/master/particles_flutter/CHANGELOG.md): what changed in each version
+
+## Package
+
+- [pub.dev page](https://pub.dev/packages/particles_flutter): versions, scores, install instructions
+- [Source on GitHub](https://github.com/rajajain08/particles_flutter): code, issues, pull requests
+
+## Optional
+
+- [Live demo](https://particles-flutter.vercel.app/): the example app running in the browser (a Flutter canvas app; nothing to read as text)
+- [Demo source](https://github.com/rajajain08/particles_flutter/tree/master/particles_flutter/example/lib): a shelf of all presets and eleven hand-built scenes

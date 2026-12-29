@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:particles_flutter/engine.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'registry.dart';
 import 'specimen.dart';
@@ -59,7 +60,8 @@ class _IndexScreenState extends State<IndexScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Eleven specimens, from checkout flows to one bedtime story.',
+                    'A shelf of ready-made effects, then eleven specimens — '
+                    'from checkout flows to one bedtime story.',
                     style: GuideTheme.serif(
                       size: 14,
                       color: GuideTheme.mutedInk,
@@ -67,7 +69,12 @@ class _IndexScreenState extends State<IndexScreen> {
                       height: 1.4,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: _GuideLinks(),
+                  ),
+                  const SizedBox(height: 14),
                   for (final s in specimens) ...[
                     _IndexRow(
                       specimen: s,
@@ -191,9 +198,8 @@ class _AmbientFieldStageState extends State<_AmbientFieldStage> {
 
   /// [color] at [alpha], flattened onto the paper ground.
   ///
-  /// A particle's painted alpha comes from its lifetime opacity, which
-  /// replaces the alpha on its color — so the low ink/rust alpha has to be
-  /// baked into the color instead of carried on it.
+  /// Baking the low ink/rust alpha into an opaque color keeps overlapping
+  /// motes (and their halos) from compounding into darker spots.
   Color _onPaper(Color color, double alpha) =>
       Color.alphaBlend(color.withValues(alpha: alpha), GuideTheme.paper);
 
@@ -234,6 +240,53 @@ class _AmbientFieldStageState extends State<_AmbientFieldStage> {
   }
 }
 
+/// Where the package lives: its pub.dev page and its source.
+class _GuideLinks extends StatelessWidget {
+  const _GuideLinks();
+
+  static final _pub = Uri.parse('https://pub.dev/packages/particles_flutter');
+  static final _github =
+      Uri.parse('https://github.com/rajajain08/particles_flutter');
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _GuideLink(label: 'pub.dev', url: _pub),
+        Text('  ·  ',
+            style: GuideTheme.mono(size: 11, color: GuideTheme.faintInk)),
+        _GuideLink(label: 'GitHub', url: _github),
+      ],
+    );
+  }
+}
+
+class _GuideLink extends StatelessWidget {
+  const _GuideLink({required this.label, required this.url});
+
+  final String label;
+  final Uri url;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      link: true,
+      child: InkWell(
+        onTap: () => launchUrl(url, webOnlyWindowName: '_blank'),
+        borderRadius: BorderRadius.circular(4),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+          child: Text(
+            '$label ↗',
+            style: GuideTheme.mono(size: 11, color: GuideTheme.rust),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _WideHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -249,11 +302,18 @@ class _WideHeader extends StatelessWidget {
           Text('Particles in real interfaces',
               style: GuideTheme.serif(size: 24, weight: FontWeight.w600)),
           const SizedBox(width: 16),
-          Text('A FIELD GUIDE · particles_flutter',
-              style: GuideTheme.mono(size: 10, letterSpacing: 1.4)),
-          const Spacer(),
-          Text('pub.dev · GitHub',
-              style: GuideTheme.mono(size: 11, color: GuideTheme.mutedInk)),
+          // Gives way first when the window is narrow.
+          Expanded(
+            child: Text(
+              'A FIELD GUIDE · particles_flutter',
+              maxLines: 1,
+              overflow: TextOverflow.clip,
+              softWrap: false,
+              style: GuideTheme.mono(size: 10, letterSpacing: 1.4),
+            ),
+          ),
+          const SizedBox(width: 16),
+          const _GuideLinks(),
         ],
       ),
     );
