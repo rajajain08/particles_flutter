@@ -39,7 +39,10 @@ class RadialBurst extends BurstPattern {
 
   @override
   Offset resolveVelocity(int index, int total, Random rng) {
-    final angle = (index / total) * 2 * pi + rng.nextDouble() * 0.1;
+    // A lone particle has no ring to take a place in: any direction.
+    final angle = total <= 1
+        ? rng.nextDouble() * 2 * pi
+        : (index / total) * 2 * pi + rng.nextDouble() * 0.1;
     final speed = minSpeed + rng.nextDouble() * (maxSpeed - minSpeed);
     return Offset(cos(angle) * speed, sin(angle) * speed);
   }

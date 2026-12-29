@@ -481,6 +481,7 @@ class BurstEmitter {
     // 2. Allocate new slots while under the cap.
     while (emitted < particleCount && pool.length < maxPoolSize) {
       final p = particleFactory(emitted, particleCount);
+      if (p.rotation != 0) _spawnRotation[p] = p.rotation;
       _resetParticle(p, emitted, origin);
       pool.add(p);
       emitted++;
@@ -503,6 +504,10 @@ class BurstEmitter {
   /// The rectangle the burst being fired spawns in, when [area] is set.
   Rect? _spawnArea;
 
+  /// The rotation the factory gave a particle, for those it tilted: what a
+  /// reused particle starts from again.
+  final Expando<double> _spawnRotation = Expando<double>();
+
   void _resetParticle(Particle p, int index, Offset origin) {
     final spawnArea = _spawnArea;
     if (spawnArea != null) {
@@ -521,7 +526,7 @@ class BurstEmitter {
     }
     p.updateVelocity = pattern.resolveVelocity(index, particleCount, _rng);
     p.updateAge = 0.0;
-    p.updateRotation = 0.0;
+    p.updateRotation = _spawnRotation[p] ?? 0.0;
     // Reset lifetime-driven visual state so reused (expired) slots look fresh.
     p.resetLifetimeState();
   }

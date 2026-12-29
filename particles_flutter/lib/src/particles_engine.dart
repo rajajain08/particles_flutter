@@ -964,8 +964,11 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
             );
             p.updateVelocity = p.velocity;
           }
-          // Small random offset so respawned particles don't all expire together again
-          p.updateAge = _rng.nextDouble() * (lifetime * 0.15);
+          // A short, random wait at its start-of-life look, so particles
+          // that began together drift apart instead of expiring together
+          // for ever. (A head start would do the same but skip the start
+          // of a fade-in: the particle would pop into view.)
+          p.updateAge = -_rng.nextDouble() * (lifetime * 0.15);
           // It is somewhere else now; its old trail does not follow.
           p.clearTrail();
         }
@@ -992,6 +995,9 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
         } else if (_isLeaving(dx, dy, velocity, width, height)) {
           emitter.respawn(p, _size, _rng);
           p.clearTrail();
+          // Its age is back to zero: so are the color, size and opacity
+          // it had grown into, from this frame on.
+          if (lifetime != null) ParticleLifetime.update(p);
         } else {
           // Outside, but on its way in: it has not left. An emitter may
           // sit beyond the edge and send its particles onto the canvas.
