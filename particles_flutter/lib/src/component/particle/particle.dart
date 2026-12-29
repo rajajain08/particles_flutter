@@ -142,6 +142,26 @@ abstract class Particle {
   /// Rotation speed in radians per second. Negative spins counter-clockwise.
   final double rotationSpeed;
 
+  /// Width and height of the particle's body at scale 1, in logical pixels,
+  /// centered on [position]; [Size.zero] when it is not known.
+  ///
+  /// With `BoundType.bounce` a particle turns around when its side, not its
+  /// middle, reaches an edge of the canvas, and this is how the engine
+  /// knows where the side is (rotation is not taken into account). The
+  /// built-in shapes report their size. Override it in a shape of your own
+  /// that should bounce on its edge; without it, it bounces on its middle.
+  Size get extent => Size.zero;
+
+  /// The size of the smallest box centered on the origin that holds
+  /// [path]: the [extent] of a shape drawn from a path.
+  @internal
+  static Size sizeAround(Path path) {
+    final box = path.getBounds();
+    final halfWidth = box.left.abs() > box.right.abs() ? box.left : box.right;
+    final halfHeight = box.top.abs() > box.bottom.abs() ? box.top : box.bottom;
+    return Size(halfWidth.abs() * 2, halfHeight.abs() * 2);
+  }
+
   /// Whether the particle keeps turning to face the way it is moving: its
   /// top (the tip of a triangle, the short end of a tall rectangle) points
   /// along its velocity. Rain streaks, comets, arrows, birds and fish want

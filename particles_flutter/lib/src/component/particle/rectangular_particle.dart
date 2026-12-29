@@ -48,6 +48,9 @@ class RectangularParticle extends Particle {
   /// Width of the rectangle in logical pixels.
   final double width;
 
+  @override
+  late final Size extent = Size(width, height);
+
   /// Whether the engine may draw this particle as a quad in a batch instead
   /// of calling [paint]: only the plain class, not a subclass.
   @internal

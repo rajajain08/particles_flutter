@@ -47,6 +47,9 @@ class TriangularParticle extends Particle {
   /// Width of the triangle's base in logical pixels.
   final double width;
 
+  @override
+  late final Size extent = Size(width, height);
+
   Path? _path;
 
   @override

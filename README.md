@@ -592,7 +592,7 @@ Lifetime animations need a `lifetime`. Live state is readable and writable on ev
 |---|---|
 | `none` | Particles leave the canvas (default). A recycling emitter sends them back. |
 | `wrapAround` | Leave one edge, re-enter from the opposite one. |
-| `bounce` | Bounce off the edges. `Particles.restitution` below 1 takes speed at every bounce (about `0.8` a rubber ball, `0.5` wood, `0.2` paper) and lets particles settle. |
+| `bounce` | Bounce off the edges, where the particle's side (not its middle) touches them. `Particles.restitution` below 1 takes speed at every bounce (about `0.8` a rubber ball, `0.5` wood, `0.2` paper) and lets particles settle. |
 
 `BoundType.None`, `.WrapAround` and `.Bounce` are the same values under their original names.
 
@@ -720,7 +720,7 @@ Both return a `ParticleOverlayHandle`: `dismiss({fade})` ends the effect early, 
 
 ### Custom shapes
 
-Subclass `Particle` and draw around the origin — the canvas is already moved to the particle's position, rotated and scaled.
+Subclass `Particle` and draw around the origin — the canvas is already moved to the particle's position, rotated and scaled. Override `extent` (the width and height of what you draw) if the shape should bounce off the edges on its side; without it, it bounces on its middle.
 
 ```dart
 class PlusParticle extends Particle {
@@ -897,6 +897,8 @@ From 3.5 to 3.6 nothing needs changing. What you may notice:
 - **Burst particles keep the `rotation` their factory gave them**; it used to be reset to 0. A `RadialBurst` of a single particle fires in a random direction, not always to the right.
 - **Emitters outside the canvas work.** A recycling emitter placed beyond an edge used to recycle its particles before they were ever seen.
 - **A scene that starts `paused` draws its connection lines.**
+- **Bouncing particles turn around at their side.** With `BoundType.bounce` a particle used to travel until its middle reached the edge, half of it outside the canvas. It now stays inside whole, so it turns up to half its size earlier.
+- **Connection lines, images and emoji are batched** like circles (see [Performance](#performance)). They look the same; `batched: false` draws them one by one as before, and now covers lines too.
 
 See the [changelog](https://pub.dev/packages/particles_flutter/changelog) for the full list.
 

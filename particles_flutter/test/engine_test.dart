@@ -405,8 +405,113 @@ void main() {
       ));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
+      // A dot of radius 2: its side touches the edge, its middle is 2 short.
+      expect(p.position.dx, 98);
+      expect(p.currentVelocity.dx, -100);
+    });
+
+    testWidgets('a particle bounces on its side, whatever its shape and size',
+        (tester) async {
+      final particles = <Particle>[
+        CircularParticle(
+            radius: 10, color: Colors.white, velocity: const Offset(300, 0)),
+        RectangularParticle(
+            width: 30,
+            height: 8,
+            color: Colors.white,
+            velocity: const Offset(300, 200)),
+        // Half size: half the reach.
+        CircularParticle(
+            radius: 10,
+            startScale: 0.5,
+            color: Colors.white,
+            velocity: const Offset(-300, -200)),
+        PathParticle(
+            path: ParticlePaths.star(radius: 12),
+            color: Colors.white,
+            velocity: const Offset(200, 300)),
+        TextParticle(text: 'A', fontSize: 20, velocity: const Offset(250, 250)),
+      ];
+      final halves = [
+        const Size(10, 10),
+        const Size(15, 4),
+        const Size(5, 5),
+        particles[3].extent / 2,
+        const Size(10, 10),
+      ];
+      expect(halves[3].width, inInclusiveRange(10, 12.1));
+      await tester.pumpWidget(_host(
+        Center(
+          child: Particles(
+            particles: particles,
+            width: 200,
+            height: 120,
+            boundType: BoundType.bounce,
+            random: Random(3),
+          ),
+        ),
+      ));
+      final touched = List.generate(particles.length, (_) => <String>{});
+      for (var frame = 0; frame < 400; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        for (var i = 0; i < particles.length; i++) {
+          final at = particles[i].position, half = halves[i];
+          // Never further out than where its side meets the edge...
+          expect(at.dx, inInclusiveRange(half.width, 200 - half.width));
+          expect(at.dy, inInclusiveRange(half.height, 120 - half.height));
+          // ...and it does get that far.
+          if (at.dx == half.width) touched[i].add('left');
+          if (at.dx == 200 - half.width) touched[i].add('right');
+          if (at.dy == half.height) touched[i].add('top');
+          if (at.dy == 120 - half.height) touched[i].add('bottom');
+        }
+      }
+      expect(touched.first, {'left', 'right'});
+      for (final edges in touched.skip(1)) {
+        expect(edges, {'left', 'right', 'top', 'bottom'});
+      }
+    });
+
+    testWidgets('a shape that does not say how big it is bounces on its middle',
+        (tester) async {
+      final p = _Sizeless()..position = const Offset(95, 50);
+      await tester.pumpWidget(_host(
+        Center(
+          child: Particles(
+            particles: [p],
+            width: 100,
+            height: 100,
+            boundType: BoundType.bounce,
+          ),
+        ),
+      ));
+      await tester.pump();
+      p.position = const Offset(95, 50);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(p.extent, Size.zero);
       expect(p.position.dx, 100);
       expect(p.currentVelocity.dx, -100);
+    });
+
+    testWidgets('a particle wider than the canvas stays in the middle of it',
+        (tester) async {
+      final p = CircularParticle(
+          radius: 80, color: Colors.white, velocity: const Offset(50, 30));
+      await tester.pumpWidget(_host(
+        Center(
+          child: Particles(
+            particles: [p],
+            width: 100,
+            height: 100,
+            boundType: BoundType.bounce,
+          ),
+        ),
+      ));
+      for (var frame = 0; frame < 30; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(p.position, const Offset(50, 50));
+      }
+      expect(tester.takeException(), isNull);
     });
   });
 
@@ -627,4 +732,13 @@ void main() {
       expect(p.position.dx.isFinite && p.position.dy.isFinite, isTrue);
     });
   });
+}
+
+/// A custom shape that does not override [Particle.extent].
+class _Sizeless extends Particle {
+  _Sizeless()
+      : super(color: const Color(0xFFFFFFFF), velocity: const Offset(100, 0));
+
+  @override
+  void drawParticle(Canvas canvas, Size size) {}
 }

@@ -47,6 +47,9 @@ class OvoidalParticle extends Particle {
   final double width;
 
   @override
+  late final Size extent = Size(width, height);
+
+  @override
   void drawParticle(Canvas canvas, Size size) {
     canvas.drawOval(
       Rect.fromCenter(center: Offset.zero, width: width, height: height),

@@ -139,6 +139,9 @@ class ImageParticle extends Particle {
   /// Drawn width in logical pixels.
   final double width;
 
+  @override
+  late final Size extent = Size(width, height);
+
   /// How the image is sampled when it is scaled or rotated. The default,
   /// [FilterQuality.low], smooths it; use [FilterQuality.none] to keep pixel
   /// art crisp.

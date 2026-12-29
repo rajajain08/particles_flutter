@@ -58,6 +58,10 @@ class TextParticle extends Particle {
   /// The resolved text style.
   final TextStyle style;
 
+  /// A square of the font size: about the body of an emoji or a letter.
+  @override
+  late final Size extent = Size.square(style.fontSize ?? 24);
+
   /// Lets go of every cached picture of text; particles still on screen
   /// have theirs drawn again on the next frame.
   @internal

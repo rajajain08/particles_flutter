@@ -8,6 +8,12 @@ import 'package:particles_flutter/particles_flutter.dart';
 
 const _width = 400.0, _height = 300.0;
 
+/// Radius of [_ball]. A ball bounces where its side meets an edge, so its
+/// middle travels between [_left]/[_top] and [_right]/[_floor].
+const _radius = 4.0;
+const _left = _radius, _top = _radius;
+const _right = _width - _radius, _floor = _height - _radius;
+
 /// A 400 x 300 box with bouncing edges.
 Widget _box(
   List<Particle> particles, {
@@ -45,7 +51,7 @@ CircularParticle _ball({
   Offset velocity = Offset.zero,
 }) =>
     CircularParticle(
-      radius: 4,
+      radius: _radius,
       color: Colors.white,
       velocity: velocity,
       startPosition: at,
@@ -197,7 +203,7 @@ void main() {
       // Something (a push, a resize) put it beyond the left edge.
       ball.position = const Offset(-30, 150);
       await tester.pump(const Duration(microseconds: 16667));
-      expect(ball.position.dx, 0);
+      expect(ball.position.dx, _left);
       expect(ball.currentVelocity, const Offset(40, 0));
     });
   });
@@ -235,7 +241,7 @@ void main() {
       }
       expect(restedAt, isNotNull);
       expect(restedAt, lessThan(3.5));
-      expect(ball.position, const Offset(200, _height));
+      expect(ball.position, const Offset(200, _floor));
       expect(ball.currentVelocity, Offset.zero);
     });
 
@@ -246,7 +252,7 @@ void main() {
       await tester.pumpWidget(_box([ball], restitution: 0.4));
       expect(await _untilRest(tester, ball), isNotNull);
       final resting = ball.position;
-      expect(resting.dy, _height);
+      expect(resting.dy, _floor);
       final rng = Random(3);
       for (var i = 0; i < 400; i++) {
         // From a 240 Hz frame to a badly dropped one.
@@ -290,12 +296,12 @@ void main() {
         (tester) async {
       // On the floor already, moving right at 200 px/s.
       final ball =
-          _ball(at: const Offset(20, _height), velocity: const Offset(200, 0));
+          _ball(at: const Offset(20, _floor), velocity: const Offset(200, 0));
       await tester.pumpWidget(_box([ball], restitution: 0.5));
       // Friction is (1 - 0.5) / 4 of the 800 px/s² pressing it down: it
       // loses 100 px/s every second.
       await _run(tester, 1);
-      expect(ball.position.dy, _height);
+      expect(ball.position.dy, _floor);
       expect(ball.currentVelocity.dy, 0);
       expect(ball.currentVelocity.dx, closeTo(100, 2));
       await _run(tester, 1.2);
@@ -307,7 +313,7 @@ void main() {
     testWidgets('a breeze cannot move what friction holds, a gale can',
         (tester) async {
       Future<double> pushedBy(double wind) async {
-        final ball = _ball(at: const Offset(200, _height));
+        final ball = _ball(at: const Offset(200, _floor));
         await tester.pumpWidget(_box(
           [ball],
           restitution: 0.5,
@@ -331,9 +337,9 @@ void main() {
       var landed = false;
       for (var i = 0; i < 300; i++) {
         await tester.pump(const Duration(microseconds: 16667));
-        if (ball.position.dy == _height) landed = true;
+        if (ball.position.dy == _floor) landed = true;
         if (landed) {
-          expect(ball.position.dy, _height, reason: 'never leaves the floor');
+          expect(ball.position.dy, _floor, reason: 'never leaves the floor');
           expect(ball.currentVelocity.dy, 0);
         }
       }
@@ -356,9 +362,9 @@ void main() {
       final (time60, at60) = await settle(60);
       final (time120, at120) = await settle(120);
       final (time30, at30) = await settle(30);
-      expect(at60.dy, _height);
-      expect(at120.dy, _height);
-      expect(at30.dy, _height);
+      expect(at60.dy, _floor);
+      expect(at120.dy, _floor);
+      expect(at30.dy, _floor);
       // It travelled some 160 px sideways on the way.
       expect(at60.dx, inInclusiveRange(180, 240));
       expect(at120.dx, closeTo(at60.dx, 4));
@@ -377,7 +383,7 @@ void main() {
         physics: const ParticlePhysics(gravityScale: -700),
       ));
       expect(await _untilRest(tester, riser), isNotNull);
-      expect(riser.position.dy, 0);
+      expect(riser.position.dy, _top);
 
       final blown = _ball(at: const Offset(100, 150));
       await tester.pumpWidget(_box(
@@ -387,9 +393,9 @@ void main() {
         key: UniqueKey(),
       ));
       expect(await _untilRest(tester, blown), isNotNull);
-      expect(blown.position, const Offset(_width, 150));
+      expect(blown.position, const Offset(_right, 150));
       await _run(tester, 1);
-      expect(blown.position, const Offset(_width, 150));
+      expect(blown.position, const Offset(_right, 150));
     });
 
     testWidgets('a whole scene of confetti ends up lying on the floor',
@@ -415,9 +421,10 @@ void main() {
       ));
       await _run(tester, 12);
       for (final piece in pieces) {
-        expect(piece.position.dy, _height);
+        // A 6 x 10 piece: its middle is 5 above the floor it lies on.
+        expect(piece.position.dy, _height - 5);
         expect(piece.currentVelocity, Offset.zero);
-        expect(piece.position.dx, inInclusiveRange(0, _width));
+        expect(piece.position.dx, inInclusiveRange(3, _width - 3));
       }
       expect(tester.takeException(), isNull);
     });
@@ -473,7 +480,7 @@ void main() {
       // And back: gravity alone does not lift it off the floor again.
       await tester.pumpWidget(_box([ball], restitution: 1));
       await _run(tester, 1);
-      expect(ball.position.dy, _height);
+      expect(ball.position.dy, _floor);
     });
 
     testWidgets('burst particles pass the edges as before', (tester) async {

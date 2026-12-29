@@ -101,6 +101,10 @@ class ConfettiParticle extends Particle {
   /// Height of the piece in logical pixels (`0` for a [path] piece).
   final double height;
 
+  @override
+  late final Size extent =
+      path == null ? Size(width, height) : Particle.sizeAround(path!);
+
   /// How fast the piece flips end over end, in radians per second.
   final double flipSpeed;
 

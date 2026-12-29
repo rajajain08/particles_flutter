@@ -49,6 +49,9 @@ class PathParticle extends Particle {
   /// The shape to draw, centered on the origin.
   final Path path;
 
+  @override
+  late final Size extent = Particle.sizeAround(path);
+
   /// Outline width. `0` (the default) fills the path; anything larger
   /// strokes its outline instead.
   final double strokeWidth;

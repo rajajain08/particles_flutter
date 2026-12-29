@@ -40,6 +40,7 @@ Nothing needs changing in code written for 3.5 (or 3.2). The "Changed" section l
 
 **Changed**
 
+- With `BoundType.bounce` a particle turns around when its side, not its middle, reaches an edge, so it stays inside the canvas whole (the network preset's dots, bouncing balls). Shapes report their size through the new `Particle.extent`; a custom shape that does not override it bounces on its middle as before.
 - `ParticleEffect.fireworks()` without a controller sends its shells up on rockets, so the first burst comes about half a second later than before. `rockets: false` restores the old show.
 - A `Particles` widget that is not painted stops simulating (see `simulateWhenHidden`).
 - Right after it starts over, a particle's `age` can be slightly negative: it waits that long at its start-of-life look, so that particles created together drift apart in time.

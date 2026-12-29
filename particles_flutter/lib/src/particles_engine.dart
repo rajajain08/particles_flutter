@@ -778,10 +778,7 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
       p.clearTrail();
       if (emitter != null) continue;
       if (!p.hasExplicitStartPosition) {
-        p.updatePosition = Offset(
-          _rng.nextDouble() * width,
-          _rng.nextDouble() * height,
-        );
+        p.updatePosition = _randomPlace(p, width, height);
       }
       // Stagger initial age so particles don't all expire simultaneously
       final lifetime = p.lifetime;
@@ -886,10 +883,7 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
         for (int index = _placed; index < particles.length; index++) {
           final p = particles[index];
           if (!p.hasExplicitStartPosition && p.position == Offset.zero) {
-            p.position = Offset(
-              _rng.nextDouble() * width,
-              _rng.nextDouble() * height,
-            );
+            p.position = _randomPlace(p, width, height);
           }
         }
       }
@@ -952,6 +946,8 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
       // every time round: a callback may have edited the list.)
       if (window != null && index >= window.head) break;
       final p = list[index];
+      // How far the edges are moved in for this particle when it bounces.
+      double insetX = 0, insetY = 0;
 
       // Age + lifetime features
       p.updateAge = p.age + deltaTime;
@@ -967,10 +963,7 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
             emitter.respawn(p, _size, _rng);
           } else {
             // No emitter: respawn at random position so pool never drains
-            p.updatePosition = Offset(
-              _rng.nextDouble() * width,
-              _rng.nextDouble() * height,
-            );
+            p.updatePosition = _randomPlace(p, width, height);
             p.updateVelocity = p.velocity;
           }
           // A short, random wait at its start-of-life look, so particles
@@ -995,9 +988,22 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
       if (boundType == BoundType.WrapAround) {
         p.updatePosition = getWrapPosition(dx, dy, width, height);
       } else if (boundType == BoundType.Bounce) {
-        p.updatePosition = lossy
-            ? _bounceWithLoss(dx, dy, width, height, p, widget.restitution)
-            : checkForBounce(dx, dy, width, height, p);
+        // It turns around where its side meets the edge, not its middle:
+        // the edges are moved in by half its size, for it alone.
+        final extent = p.extent;
+        final scale = p.currentScale;
+        insetX = extent.width * scale * 0.5;
+        insetY = extent.height * scale * 0.5;
+        if (insetX > width * 0.5) insetX = width * 0.5;
+        if (insetY > height * 0.5) insetY = height * 0.5;
+        final x = dx - insetX, y = dy - insetY;
+        final maxX = width - 2 * insetX, maxY = height - 2 * insetY;
+        final inside = lossy
+            ? _bounceWithLoss(x, y, maxX, maxY, p, widget.restitution)
+            : checkForBounce(x, y, maxX, maxY, p);
+        p.updatePosition = insetX == 0 && insetY == 0
+            ? inside
+            : Offset(inside.dx + insetX, inside.dy + insetY);
       } else if (outOfBound(dx, dy, width, height)) {
         if (!recycles) {
           p.updatePosition = Offset(dx, dy);
@@ -1027,7 +1033,8 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
           target: p.target,
         );
         if (lossy) {
-          _restOnEdge(p, rebound, width, height, widget.restitution);
+          _restOnEdge(p, rebound, insetX, insetY, width - insetX,
+              height - insetY, widget.restitution);
         }
       }
 
@@ -1037,7 +1044,8 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
         if (v.dx != 0 || v.dy != 0) p.rotation = atan2(v.dy, v.dx) + pi / 2;
       } else if (p.rotationSpeed != 0) {
         // (What has come to rest against an edge no longer turns.)
-        if (!lossy || !_liesStill(p, width, height)) {
+        if (!lossy ||
+            !_liesStill(p, insetX, insetY, width - insetX, height - insetY)) {
           p.updateRotation = p.rotation + deltaTime * p.rotationSpeed;
         }
       }
@@ -1112,6 +1120,26 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
     _CacheWarden.engineStopped();
     _pulse.dispose();
     super.dispose();
+  }
+
+  /// A random place on the canvas for [p]. Between bouncing edges it is one
+  /// where the particle fits whole, so that it is not pushed in on its
+  /// first frame.
+  Offset _randomPlace(Particle p, double width, double height) {
+    final x = _rng.nextDouble(), y = _rng.nextDouble();
+    if (widget.boundType != BoundType.Bounce) {
+      return Offset(x * width, y * height);
+    }
+    final extent = p.extent;
+    final scale = p.currentScale;
+    double insetX = extent.width * scale * 0.5;
+    double insetY = extent.height * scale * 0.5;
+    if (insetX > width * 0.5) insetX = width * 0.5;
+    if (insetY > height * 0.5) insetY = height * 0.5;
+    return Offset(
+      insetX + x * (width - 2 * insetX),
+      insetY + y * (height - 2 * insetY),
+    );
   }
 
   /// Whether a particle at ([x], [y]), outside the canvas, is going away
@@ -1200,13 +1228,15 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
   static void _restOnEdge(
     Particle p,
     Offset rebound,
+    double minX,
+    double minY,
     double maxX,
     double maxY,
     double keep,
   ) {
     final position = p.position;
     final x = position.dx, y = position.dy;
-    if (x > 0 && x < maxX && y > 0 && y < maxY) return;
+    if (x > minX && x < maxX && y > minY && y < maxY) return;
     final grip = _edgeGrip(keep);
     final velocity = p.currentVelocity;
     double vx = velocity.dx, vy = velocity.dy;
@@ -1217,7 +1247,7 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
         vy = 0;
         held = true;
       }
-    } else if (y <= 0) {
+    } else if (y <= minY) {
       if (vy < 0 && rebound.dy >= 0) {
         vx = _rubbed(vx, grip * -vy);
         vy = 0;
@@ -1230,7 +1260,7 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
         vx = 0;
         held = true;
       }
-    } else if (x <= 0) {
+    } else if (x <= minX) {
       if (vx < 0 && rebound.dx >= 0) {
         vy = _rubbed(vy, grip * -vx);
         vx = 0;
@@ -1241,13 +1271,19 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
   }
 
   /// Whether [p] has stopped against an edge.
-  static bool _liesStill(Particle p, double maxX, double maxY) {
+  static bool _liesStill(
+    Particle p,
+    double minX,
+    double minY,
+    double maxX,
+    double maxY,
+  ) {
     final velocity = p.currentVelocity;
     if (velocity.dx != 0 || velocity.dy != 0) return false;
     final position = p.position;
-    return position.dx <= 0 ||
+    return position.dx <= minX ||
         position.dx >= maxX ||
-        position.dy <= 0 ||
+        position.dy <= minY ||
         position.dy >= maxY;
   }
 

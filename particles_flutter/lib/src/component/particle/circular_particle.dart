@@ -100,6 +100,9 @@ class CircularParticle extends Particle {
   /// Radius of the circle in logical pixels (before scale-over-lifetime).
   final double radius;
 
+  @override
+  late final Size extent = Size.square(radius * 2);
+
   /// Blur sigma of a soft glow halo drawn behind the particle. 0 = no glow.
   ///
   /// The halo is a blurred circle at ~1.8x [radius] in the particle's current

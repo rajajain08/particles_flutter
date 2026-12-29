@@ -301,7 +301,7 @@ Particles(
 
 - `none`: particles leave the canvas (a recycling `Emitter` sends them back to itself).
 - `wrapAround`: exit one edge, re-enter from the opposite edge.
-- `bounce`: reflect off the edges. With `Particles.restitution` below 1 each bounce keeps only that share of the speed (about 0.8 rubber ball, 0.5 wood, 0.2 paper) and particles settle on the floor under gravity.
+- `bounce`: reflect off the edges, where the particle's side touches them (a custom `Particle` subclass says how big it is by overriding `Size get extent`; default `Size.zero` = bounce on its middle). With `Particles.restitution` below 1 each bounce keeps only that share of the speed (about 0.8 rubber ball, 0.5 wood, 0.2 paper) and particles settle on the floor under gravity.
 
 ### ConnectionStyle (for `connectDots: true`)
 
