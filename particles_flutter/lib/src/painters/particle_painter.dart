@@ -711,7 +711,7 @@ class ParticlePainter extends CustomPainter {
     // What every line shares when the style names a color; otherwise the
     // origin's color, never more opaque than the fainter end (what
     // ParticleLine.endpointColor is).
-    int rgb = fixed == null ? 0 : fixed.toARGB32() & 0x00FFFFFF;
+    int rgb = fixed == null ? 0 : Particle.rgbOf(fixed);
     final double fixedAlpha = fixed == null ? 0 : fixed.a;
     Particle? colored;
     double originAlpha = 0;

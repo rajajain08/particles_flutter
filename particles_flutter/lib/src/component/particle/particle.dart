@@ -352,6 +352,11 @@ abstract class Particle {
   static int _channel(double value) =>
       value <= 0 ? 0 : (value >= 1 ? 255 : (value * 255.0 + 0.5).toInt());
 
+  /// The red, green and blue of [color] as `0xRRGGBB`.
+  @internal
+  static int rgbOf(Color color) =>
+      (_channel(color.r) << 16) | (_channel(color.g) << 8) | _channel(color.b);
+
   /// How far through its [lifetime] the particle is, from `0.0` to `1.0`.
   /// Always `0.0` for particles without a lifetime.
   double get lifetimeProgress => (lifetime == null || lifetime! <= 0)

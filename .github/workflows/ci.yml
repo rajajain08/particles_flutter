@@ -40,6 +40,25 @@ jobs:
         run: flutter analyze --no-fatal-infos
       - run: flutter test
 
+  minimum:
+    # The oldest Flutter the pubspec allows: the library has to compile
+    # there. (Tests and tools are free to use newer test APIs.)
+    name: Library on the minimum Flutter (3.27)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: particles_flutter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.27.0"
+          cache: true
+      - run: flutter --version
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings lib
+
   example:
     name: Example (Flutter ${{ matrix.flutter }})
     runs-on: ubuntu-latest

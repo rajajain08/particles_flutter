@@ -86,3 +86,6 @@ doc/previews/*
 !doc/previews/fireworks.gif
 !doc/previews/snow.gif
 !doc/previews/hearts.gif
+!doc/previews/text_morph.gif
+!doc/previews/swarm.gif
+!doc/previews/warp.gif

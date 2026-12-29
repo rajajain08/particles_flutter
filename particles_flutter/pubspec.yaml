@@ -29,6 +29,12 @@ screenshots:
     path: doc/previews/snow.gif
   - description: ParticleEffect.hearts - floating hearts, in a stream or popped on every like.
     path: doc/previews/hearts.gif
+  - description: ParticleEffect.text - a word written in particles that morphs into the next one.
+    path: doc/previews/text_morph.gif
+  - description: ParticleEffect.swarm - a flock that turns together and parts around the pointer.
+    path: doc/previews/swarm.gif
+  - description: ParticleEffect.warp - stars streaking past at warp speed.
+    path: doc/previews/warp.gif
 
 environment:
   sdk: ">=3.6.0 <4.0.0"
