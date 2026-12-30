@@ -1,7 +1,7 @@
 import 'dart:math';
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart' show internal;
+import 'package:meta/meta.dart' show internal;
 import 'package:particles_flutter/src/component/particle/particle.dart';
 
 /// A paper confetti piece: a rectangle that spins in the plane

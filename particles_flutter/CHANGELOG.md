@@ -41,6 +41,7 @@ Measured with the benchmark app in the repository (profile mode, Apple M4 Pro, m
 
 **Fixed**
 
+- The package did not compile on Flutter 3.27, the oldest version its pubspec allows: it took an annotation from a Flutter library that only newer versions export it from. The annotation now comes from `package:meta` (which Flutter itself depends on), and the minimum version is checked on every change.
 - A recycling `Emitter` placed more than a few pixels outside the canvas never showed a particle: they were recycled before they came into view. A particle is now recycled only when it is outside and not on its way in.
 - A scene that starts `paused` drew no connection lines (this hit `ParticleEffect.network(paused: MediaQuery.disableAnimationsOf(context))`), and a tap that moved particles in a paused scene left the old lines behind.
 - A particle that starts over after its `lifetime` no longer pops into view: it used to begin up to 15 % into its life, skipping the start of a fade-in.

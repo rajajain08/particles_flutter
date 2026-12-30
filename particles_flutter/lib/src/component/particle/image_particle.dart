@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart' show internal;
+import 'package:meta/meta.dart' show internal;
 import 'package:flutter/painting.dart'
     show ImageConfiguration, ImageProvider, ImageStreamListener;
 import 'package:particles_flutter/src/component/particle/particle.dart';

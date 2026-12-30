@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart' show internal;
+import 'package:meta/meta.dart' show internal;
 import 'package:particles_flutter/src/component/particle/particle.dart';
 import 'package:particles_flutter/src/utils/burst_emitter.dart';
 import 'package:particles_flutter/src/utils/burst_pattern.dart';

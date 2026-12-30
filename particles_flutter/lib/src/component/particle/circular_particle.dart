@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart' show internal;
+import 'package:meta/meta.dart' show internal;
 import 'package:particles_flutter/src/component/particle/particle.dart';
 import 'package:particles_flutter/src/painters/sprite_batch.dart';
 

@@ -1,7 +1,8 @@
 import 'dart:ui';
 
 import 'package:flutter/animation.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show protected;
+import 'package:meta/meta.dart' show internal;
 
 /// Fixed-size ring buffer of a particle's most recent positions.
 class _TrailBuffer {

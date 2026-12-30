@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show internal, visibleForTesting;
+import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:meta/meta.dart' show internal;
 import 'package:flutter/painting.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:particles_flutter/src/component/particle/particle.dart';

@@ -43,6 +43,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # Annotations only (@internal). Flutter itself depends on it, so it adds
+  # nothing to an app.
+  meta: ^1.15.0
 
 dev_dependencies:
   flutter_test:
