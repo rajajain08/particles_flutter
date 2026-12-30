@@ -225,7 +225,7 @@ packages:
       path: "../particles_flutter"
       relative: true
     source: path
-    version: "3.5.0"
+    version: "3.6.0"
   particles_network:
     dependency: "direct main"
     description:

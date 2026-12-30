@@ -36,16 +36,19 @@ class EffectList extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                for (final spec in effectSpecs)
-                  _EffectRow(
-                    spec: spec,
-                    selected: spec.id == selected,
-                    onTap: () => onSelected(spec.id),
-                  ),
-              ],
+            // Every row is built, in view or not: the list is short.
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final spec in effectSpecs)
+                    _EffectRow(
+                      spec: spec,
+                      selected: spec.id == selected,
+                      onTap: () => onSelected(spec.id),
+                    ),
+                ],
+              ),
             ),
           ),
         ],

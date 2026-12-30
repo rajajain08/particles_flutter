@@ -83,8 +83,11 @@ class EffectInspector extends StatelessWidget {
           label: 'Speed',
           valueLabel: _times(s.speed),
           value: s.speed,
-          min: 0.2,
-          max: 3,
+          min: spec.speedMin,
+          max: spec.speedMax,
+          // A range as wide as the one of warp is only covered evenly on
+          // a logarithmic scale.
+          logarithmic: spec.speedMax > 3,
           onChanged: (v) => onChanged(() => s.speed = _tenth(v)),
         ),
         const SizedBox(height: 10),
@@ -102,12 +105,17 @@ class EffectInspector extends StatelessWidget {
           const SizedBox(height: 10),
           SliderRow(
             label: 'Wind',
-            valueLabel: '${s.wind.round()} px/s',
+            valueLabel: _pace(s.wind),
             value: s.wind,
-            min: -300,
-            max: 300,
-            onChanged: (v) =>
-                onChanged(() => s.wind = (v / 10).roundToDouble() * 10),
+            min: -spec.windMax,
+            max: spec.windMax,
+            dragLabel: spec.streams ? (v) => _pace(_windStep(v)) : null,
+            // Only where the default is not the middle of the slider.
+            onReset: spec.windDefault == 0 || s.wind == spec.windDefault
+                ? null
+                : () => onChanged(() => s.wind = spec.windDefault),
+            resetLabel: 'default',
+            onChanged: (v) => onChanged(() => s.wind = _windStep(v)),
           ),
         ],
         if (spec.palettes.isNotEmpty) ...[
@@ -115,6 +123,8 @@ class EffectInspector extends StatelessWidget {
           ControlLabel('Colors', value: spec.palettes[s.palette].name),
           const SizedBox(height: 8),
           SwatchPicker(
+            blend: spec.blendsColors,
+            sideways: spec.blendsColors,
             swatches: [for (final p in spec.palettes) p.colors],
             names: [for (final p in spec.palettes) p.name],
             selected: s.palette,
@@ -145,10 +155,39 @@ class EffectInspector extends StatelessWidget {
 
   static String _times(double v) => '${_tenth(v).toStringAsFixed(1)}×';
 
+  static String _pace(double v) => '${v.round()} px/s';
+
+  static double _fiftieth(double v) => (v * 50).round() / 50;
+
+  static String _percent(double v) => '${(v * 100).round()}%';
+
+  /// The wind the slider stands for at [v]. (Adding zero turns a negative
+  /// zero into a plain one.)
+  double _windStep(double v) =>
+      (v / spec.windStep).roundToDouble() * spec.windStep + 0;
+
   /// The controls only this effect has.
   List<Widget> _ownControls() {
     final s = settings;
     switch (spec.id) {
+      case EffectId.fireworks:
+        return [
+          ControlLabel(
+            'Rockets',
+            value: switch (s.rockets) {
+              null => 'for the show',
+              true => 'for every shell',
+              false => 'none',
+            },
+          ),
+          const SizedBox(height: 8),
+          Segmented<bool?>(
+            options: const {null: 'Auto', true: 'On', false: 'Off'},
+            value: s.rockets,
+            onChanged: (v) => onChanged(() => s.rockets = v),
+          ),
+          _gap,
+        ];
       case EffectId.confetti:
         return [
           const ControlLabel('Style'),
@@ -174,13 +213,29 @@ class EffectInspector extends StatelessWidget {
         ];
       case EffectId.network:
         return [
-          SwitchRow(
-            label: 'Interactive',
-            caption: 'Taps and the pointer push the dots',
-            value: s.interactive,
-            onChanged: (v) => onChanged(() => s.interactive = v),
-          ),
-          _gap,
+          ..._interactive('Taps and the pointer move the dots'),
+          if (s.interactive) ...[
+            const ControlLabel('Pointer'),
+            const SizedBox(height: 8),
+            Segmented<PointerMode>(
+              options: const {
+                PointerMode.repel: 'Repel',
+                PointerMode.attract: 'Attract',
+                PointerMode.swirl: 'Swirl',
+              },
+              value: s.pointerMode,
+              onChanged: (v) => onChanged(() => s.pointerMode = v),
+            ),
+            _gap,
+            SwitchRow(
+              label: 'Lines to pointer',
+              caption: 'connectPointer',
+              captionIsCode: true,
+              value: s.connectPointer,
+              onChanged: (v) => onChanged(() => s.connectPointer = v),
+            ),
+            _gap,
+          ],
           SliderRow(
             label: 'Connect distance',
             valueLabel: '${s.connectDistance.round()} px',
@@ -192,6 +247,87 @@ class EffectInspector extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
+        ];
+      case EffectId.text:
+        final fontSize = s.fontSize;
+        return [
+          TextEntry(
+            value: s.text,
+            hint: 'Type a word',
+            maxLength: 14,
+            onChanged: (v) => onChanged(() => s.text = v),
+          ),
+          _gap,
+          SliderRow(
+            label: 'Font size',
+            valueLabel: fontSize == null ? 'auto' : '${fontSize.round()} px',
+            value: fontSize ?? 120,
+            min: 24,
+            max: 240,
+            onReset: fontSize == null
+                ? null
+                : () => onChanged(() => s.fontSize = null),
+            resetLabel: 'auto',
+            // Every size is a new set of points: move in steps.
+            onChanged: (v) =>
+                onChanged(() => s.fontSize = (v / 4).roundToDouble() * 4),
+          ),
+          _gap,
+          ..._interactive('The pointer parts the particles'),
+        ];
+      case EffectId.shape:
+        return [
+          ControlLabel(
+            'Icon or image',
+            value: shapeSources[s.shapeSource].name,
+          ),
+          const SizedBox(height: 8),
+          ChoiceChips(
+            labels: [for (final source in shapeSources) source.name],
+            selected: s.shapeSource,
+            onSelected: (i) => onChanged(() => s.shapeSource = i),
+          ),
+          _gap,
+          ..._interactive('The pointer parts the particles'),
+        ];
+      case EffectId.swarm:
+        return _interactive('The flock parts around the pointer');
+      case EffectId.warp:
+        return [
+          const ControlLabel('Origin'),
+          const SizedBox(height: 8),
+          Segmented<int>(
+            options: {
+              for (var i = 0; i < warpOrigins.length; i++)
+                i: warpOrigins[i].name,
+            },
+            value: s.origin,
+            onChanged: (v) => onChanged(() => s.origin = v),
+          ),
+          _gap,
+        ];
+      case EffectId.smoke:
+        return [
+          SwitchRow(
+            label: 'Plume from one spot',
+            caption: 'origin, spread',
+            captionIsCode: true,
+            value: s.plume,
+            onChanged: (v) => onChanged(() => s.plume = v),
+          ),
+          _gap,
+          if (s.plume) ...[
+            SliderRow(
+              label: 'Spread',
+              valueLabel: _percent(s.spread),
+              value: s.spread,
+              min: 0.04,
+              max: 1,
+              dragLabel: (v) => _percent(_fiftieth(v)),
+              onChanged: (v) => onChanged(() => s.spread = _fiftieth(v)),
+            ),
+            const SizedBox(height: 10),
+          ],
         ];
       case EffectId.emoji:
         return [
@@ -221,6 +357,17 @@ class EffectInspector extends StatelessWidget {
         return const [];
     }
   }
+
+  /// The switch of the effects the pointer moves.
+  List<Widget> _interactive(String caption) => [
+        SwitchRow(
+          label: 'Interactive',
+          caption: caption,
+          value: settings.interactive,
+          onChanged: (v) => onChanged(() => settings.interactive = v),
+        ),
+        _gap,
+      ];
 
   List<Widget> _direction() => [
         const ControlLabel('Direction'),

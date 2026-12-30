@@ -1,20 +1,26 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui' show FrameTiming;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'package:example/effects/effect_stage.dart';
 import 'package:example/in_apps/mocks/campfire_mock.dart';
 import 'package:example/in_apps/mocks/like_mock.dart';
 import 'package:example/in_apps/mocks/live_mock.dart';
+import 'package:example/in_apps/mocks/music_mock.dart';
 import 'package:example/in_apps/mocks/order_mock.dart';
 import 'package:example/in_apps/mocks/reward_mock.dart';
 import 'package:example/in_apps/mocks/sign_in_mock.dart';
 import 'package:example/in_apps/mocks/sleep_mock.dart';
 import 'package:example/in_apps/mocks/weather_mock.dart';
+import 'package:example/in_apps/mocks/welcome_mock.dart';
 import 'package:example/main.dart';
+import 'package:example/widgets/surfaces.dart';
 
 /// Dev-aid snapshots: renders every section of the playground at desktop,
 /// laptop and phone size, so layout, type and particles can be judged as
@@ -37,6 +43,8 @@ import 'package:example/main.dart';
 /// Google Fonts cannot be fetched in a test. Without SNAPSHOT_FONTS, system
 /// fonts stand in for the three families (macOS paths; elsewhere text is
 /// drawn as boxes). Emoji always are boxes: the test font has no fallback.
+/// So is the word of `ParticleEffect.text`, which is written in the
+/// platform's own font: it comes out as a block of particles.
 void main() {
   final only = Platform.environment['SNAPSHOT_ONLY']?.split(',');
   final all = Platform.environment['SNAPSHOT_ALL'] != null;
@@ -124,6 +132,34 @@ void main() {
   shot('effects_emoji_desktop', desktop, act: _pick('Emoji'), extra: true);
   shot('effects_images_desktop', desktop,
       act: _settled(_pick('Images')), extra: true);
+  // The effects that came with 3.6. A word or a shape has to be turned
+  // into points first, and a trail needs a pointer to follow.
+  shot('effects_text_desktop', desktop,
+      act: _settled(_pick('Text')), extra: true);
+  shot('effects_text_phone', phone, act: _settled(_pick('Text')), extra: true);
+  shot('effects_shape_desktop', desktop,
+      act: _settled(_pick('Shape')), extra: true);
+  shot('effects_shape_image_laptop', laptop,
+      act: _settled(_both(_pick('Shape'), _tap('Coin'))), extra: true);
+  shot('effects_swarm_desktop', desktop,
+      act: _pick('Swarm'), settleMs: 4000, extra: true);
+  shot('effects_swarm_phone', phone,
+      act: _pick('Swarm'), settleMs: 4000, extra: true);
+  shot('effects_trail_desktop', desktop,
+      act: _both(_pick('Trail'), _swept<EffectStage>()),
+      settleMs: 60,
+      extra: true);
+  shot('effects_trail_phone', phone, act: _pick('Trail'), extra: true);
+  shot('effects_warp_desktop', desktop,
+      act: _pick('Warp'), settleMs: 3000, extra: true);
+  shot('effects_bokeh_laptop', laptop,
+      act: _pick('Bokeh'), settleMs: 6000, extra: true);
+  shot('effects_smoke_desktop', desktop,
+      act: _pick('Smoke'), settleMs: 5000, extra: true);
+  shot('effects_smoke_plume_phone', phone,
+      act: _both(_pick('Smoke'), _tap('Plume from one spot')),
+      settleMs: 5000,
+      extra: true);
   shot(
     'effects_petals_expanded_desktop',
     desktop,
@@ -170,19 +206,26 @@ void main() {
 
   // --- In apps -------------------------------------------------------------
 
-  shot('in_apps_desktop', desktop, act: _tap('In apps'));
-  shot('in_apps_laptop', laptop, act: _tap('In apps'));
-  shot('in_apps_phone', phone, act: _tap('In apps'));
+  // (Settled, for the word the welcome tour writes in particles.)
+  shot('in_apps_desktop', desktop, act: _settled(_tap('In apps')));
+  shot('in_apps_laptop', laptop, act: _settled(_tap('In apps')));
+  shot('in_apps_phone', phone, act: _settled(_tap('In apps')));
 
-  for (var page = 2; page <= 4; page++) {
+  for (var page = 2; page <= 5; page++) {
     shot('in_apps_desktop_$page', desktop,
-        act: _scrolled(_tap('In apps'), 190 + (page - 1) * 531), extra: true);
+        act: _settled(_scrolled(_tap('In apps'), 190 + (page - 1) * 531)),
+        extra: true);
   }
   shot('in_apps_laptop_2', laptop,
-      act: _scrolled(_tap('In apps'), 700), extra: true);
+      act: _settled(_scrolled(_tap('In apps'), 700)), extra: true);
 
   /// One mock, close up: scrolls to it, then taps [tapping] inside it.
-  void mock<T extends Widget>(String name, {String? tapping}) {
+  /// With [sampled] it is given the time to turn a word into points.
+  void mock<T extends Widget>(
+    String name, {
+    String? tapping,
+    bool sampled = false,
+  }) {
     shot(
       'mock_$name',
       phone,
@@ -202,11 +245,13 @@ void main() {
           tester.element(find.byType(T)),
           alignment: 0.5,
         );
+        if (sampled) await _settle(tester);
         await _tick(tester, 1200);
         if (tapping != null) {
           await tester.tap(
             find.descendant(of: find.byType(T), matching: find.text(tapping)),
           );
+          if (sampled) await _settle(tester);
         }
       },
     );
@@ -214,6 +259,9 @@ void main() {
 
   mock<OrderMock>('order', tapping: r'Place order · $13.50');
   mock<LikeMock>('like');
+  mock<WelcomeMock>('welcome', sampled: true);
+  mock<WelcomeMock>('welcome_next', tapping: 'Next', sampled: true);
+  mock<MusicMock>('music');
   mock<WeatherMock>('weather', tapping: 'Rain');
   mock<SignInMock>('sign_in');
   mock<RewardMock>('reward', tapping: 'Claim 50 gems');
@@ -223,14 +271,37 @@ void main() {
 
   // --- Engine --------------------------------------------------------------
 
-  shot('engine_desktop', desktop, act: _tap('Engine'), settleMs: 4200);
-  shot('engine_word_desktop', desktop,
-      act: _settled(_both(_tap('Engine'), _tap('Word'))), settleMs: 3000);
+  // The first toy follows the pointer: give it one.
+  shot('engine_desktop', desktop,
+      act: _both(_tap('Engine'), _pointerOn<Stage>()), settleMs: 3200);
+  shot('engine_morph_desktop', desktop,
+      act: _settled(_both(_tap('Engine'), _tap('Morph'))), settleMs: 3000);
   shot('engine_phone', phone,
-      act: _settled(_both(_tap('Engine'), _tap('Word'))), settleMs: 3000);
+      act: _settled(_both(_tap('Engine'), _tap('Morph'))), settleMs: 3000);
 
   shot('engine_laptop', laptop,
-      act: _tap('Engine'), settleMs: 4200, extra: true);
+      act: _both(_tap('Engine'), _pointerOn<Stage>()),
+      settleMs: 3200,
+      extra: true);
+  shot('engine_swirl_phone', phone,
+      act: _both(
+        _both(_tap('Engine'), _tap('Swirl')),
+        _pointerOn<Stage>(),
+      ),
+      settleMs: 3200,
+      extra: true);
+  shot('engine_morph_spiral_laptop', laptop,
+      act: _both(_tap('Engine'), _both(_tap('Morph'), _tap('Spiral'))),
+      settleMs: 3000,
+      extra: true);
+  shot('engine_flock_desktop', desktop,
+      act: _both(_tap('Engine'), _tap('Flock')), settleMs: 8000, extra: true);
+  shot('engine_flock_phone', phone,
+      act: _both(_tap('Engine'), _tap('Flock')), settleMs: 8000, extra: true);
+  shot('engine_bounce_desktop', desktop,
+      act: _both(_tap('Engine'), _tap('Bounce')), settleMs: 900, extra: true);
+  shot('engine_bounce_phone', phone,
+      act: _both(_tap('Engine'), _tap('Bounce')), settleMs: 900, extra: true);
   shot('engine_comets_desktop', desktop,
       act: _both(_tap('Engine'), _tap('Comets')), extra: true);
 }
@@ -263,10 +334,41 @@ _Act _both(_Act first, _Act second) => (tester) async {
 /// sampling text.
 _Act _settled(_Act act) => (tester) async {
       await act(tester);
-      for (var i = 0; i < 4; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 60)),
-        );
+      await _settle(tester);
+    };
+
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 60)),
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+}
+
+/// A mouse that comes to rest in the middle of the stage [T], for what
+/// follows the pointer to follow.
+_Act _pointerOn<T extends Widget>() => (tester) async {
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      // The section that was just opened is the last one in the tree.
+      await mouse.moveTo(tester.getCenter(find.byType(T).last));
+      await tester.pump();
+    };
+
+/// A mouse drawn across the stage [T] in a wave.
+_Act _swept<T extends Widget>() => (tester) async {
+      final stage = tester.getRect(find.byType(T).last);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: stage.centerLeft);
+      addTearDown(mouse.removePointer);
+      for (var i = 0; i <= 30; i++) {
+        final t = i / 30;
+        await mouse.moveTo(Offset(
+          stage.left + stage.width * (0.2 + 0.6 * t),
+          stage.center.dy + stage.height * 0.18 * sin(t * 2 * pi),
+        ));
         await tester.pump(const Duration(milliseconds: 16));
       }
     };

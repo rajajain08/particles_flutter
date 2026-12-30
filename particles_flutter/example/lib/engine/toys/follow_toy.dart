@@ -1,159 +1,202 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:particles_flutter/particles_flutter.dart';
 
 import '../../app/theme.dart';
+import '../../widgets/controls.dart';
 
-/// A swarm that circles the pointer: one [Attractor] pulls it in from a
-/// distance, a second, smaller one pushes it out of the middle. Both read
-/// their position every frame.
+/// How far the pointer reaches when it pulls and when it pushes, and how
+/// far its lines do, in pixels. Pushing is felt close by, or the lines
+/// would have nothing left to reach.
+const _pullReach = 190.0;
+const _pushReach = 90.0;
+const _lineReach = 130.0;
+
+/// The most particles there are, and the canvas each of them gets to
+/// itself: a small stage holds fewer.
+const _most = 600;
+const _roomPerParticle = 1300.0;
+
+/// What the controls of [FollowToy] are set to.
+class FollowSettings {
+  PointerMode mode = PointerMode.attract;
+
+  /// The pull of [PointerMode.attract] and [PointerMode.swirl], in px/s².
+  double strength = 900;
+
+  /// Whether lines join the pointer to the particles near it.
+  bool lines = true;
+
+  double get reach => mode == PointerMode.repel ? _pushReach : _pullReach;
+}
+
+/// A cloud of particles that the pointer gathers, stirs or parts. All of
+/// it is [ParticleInteraction]: the toy has no pointer handling of its own.
 class FollowToy extends StatefulWidget {
-  const FollowToy({super.key});
+  const FollowToy({super.key, required this.settings});
 
-  static const code = '''
-Offset pointer = Offset.zero;
+  final FollowSettings settings;
 
-Listener(
-  behavior: HitTestBehavior.opaque,
-  onPointerHover: (event) =>
-      pointer = event.localPosition,
-  onPointerMove: (event) =>
-      pointer = event.localPosition,
-  child: Particles(
-    boundType: BoundType.wrapAround,
-    particlePhysics: ParticlePhysics(
-      gravityScale: 0,
-      maxSpeed: 260,
-      turbulence: 60,
-      turbulenceScale: 90,
-      steering: 0.3, // back to their own pace
-      attractors: [
-        // Pulls from a distance...
-        Attractor(
-          position: () => pointer, // every frame
-          strength: 900,
-          radius: 300,
-        ),
-        // ...and pushes up close: a ring.
-        Attractor(
-          position: () => pointer,
-          strength: -2200,
-          radius: 70,
-        ),
+  /// The Dart for the scene as [s] has it.
+  static String code(FollowSettings s) {
+    final forces = s.mode != PointerMode.repel;
+    final what = switch (s.mode) {
+      PointerMode.repel => 'parts them',
+      PointerMode.attract => 'gathers them',
+      PointerMode.swirl => 'stirs them',
+    };
+    return [
+      'Particles(',
+      '  boundType: BoundType.wrapAround,',
+      '  // All the pointer handling there is.',
+      '  interaction: const ParticleInteraction(',
+      '    mode: PointerMode.${s.mode.name}, // $what',
+      '    enableHover: true, // the cursor too',
+      '    awayRadius: ${s.reach.round()}, // reach, in pixels',
+      if (forces) '    strength: ${s.strength.round()}, // px/s²',
+      if (s.lines) '    connectPointer: true,',
+      '  ),',
+      if (s.lines) ...[
+        '  // Its lines are styled like the lines',
+        '  // between particles.',
+        '  connectionStyle: const ConnectionStyle(',
+        '    maxDistance: ${_lineReach.round()},',
+        '    color: Colors.white24,',
+        '    strokeWidth: 1,',
+        '  ),',
       ],
-    ),
-    particles: List.generate(
-      900,
-      (i) => CircularParticle(
-        radius: 1 + rng.nextDouble() * 1.4,
-        color: colors[i % colors.length],
-        velocity: Offset(
-          rng.nextDouble() * 60 - 30,
-          rng.nextDouble() * 60 - 30,
-        ),
-        trailEnabled: true,
-        trailWidth: 2,
-      ),
-    ),
-  ),
-)
-
-// Until a pointer shows up, the demo moves
-// the point around by itself.''';
+      '  particles: List.generate(',
+      '    $_most, // fewer on a small canvas',
+      '    (i) => CircularParticle(',
+      '      radius: 1 + rng.nextDouble() * 1.4,',
+      '      color: colors[i % colors.length],',
+      '      velocity: Offset.fromDirection(',
+      '        rng.nextDouble() * 2 * pi,',
+      '        30 + rng.nextDouble() * 60,',
+      '      ),',
+      '      trailEnabled: true,',
+      '      trailWidth: 2,',
+      '    ),',
+      '  ),',
+      ')',
+      '',
+      '// There is no physics here, so particles',
+      '// the pointer lets go of ease back to',
+      '// their own velocity.',
+    ].join('\n');
+  }
 
   @override
   State<FollowToy> createState() => _FollowToyState();
 }
 
-class _FollowToyState extends State<FollowToy>
-    with SingleTickerProviderStateMixin {
+class _FollowToyState extends State<FollowToy> {
   static const _colors = [Pg.violet, Pg.pink, Pg.amber, Colors.white];
 
-  late final List<Particle> _particles;
-  late final ParticlePhysics _physics;
-  late final Ticker _autopilot;
+  /// Made for the first canvas the toy is given.
+  List<Particle>? _particles;
 
-  Size _size = Size.zero;
-  Offset _point = Offset.zero;
-
-  /// Whether a real pointer is steering; otherwise the point wanders.
-  bool _steered = false;
-
-  @override
-  void initState() {
-    super.initState();
+  List<Particle> _scatter(Size canvas) {
     final rng = Random();
-    _particles = List.generate(
-      900,
+    final room = canvas.width * canvas.height / _roomPerParticle;
+    return List.generate(
+      room.round().clamp(120, _most),
       (i) => CircularParticle(
         radius: 1 + rng.nextDouble() * 1.4,
         color: _colors[i % _colors.length],
-        velocity: Offset(
-          rng.nextDouble() * 60 - 30,
-          rng.nextDouble() * 60 - 30,
+        velocity: Offset.fromDirection(
+          rng.nextDouble() * 2 * pi,
+          30 + rng.nextDouble() * 60,
         ),
         trailEnabled: true,
         trailWidth: 2,
       ),
     );
-    _physics = ParticlePhysics(
-      gravityScale: 0,
-      maxSpeed: 260,
-      turbulence: 60,
-      turbulenceScale: 90,
-      steering: 0.3,
-      attractors: [
-        Attractor(position: () => _point, strength: 900, radius: 300),
-        Attractor(position: () => _point, strength: -2200, radius: 70),
-      ],
-    );
-    _autopilot = createTicker(_wander)..start();
-  }
-
-  void _wander(Duration elapsed) {
-    if (_steered) return;
-    final t = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
-    _point = _size.center(Offset.zero) +
-        Offset(
-          cos(t * 0.9) * _size.width * 0.3,
-          sin(t * 1.3) * _size.height * 0.28,
-        );
-  }
-
-  void _steer(PointerEvent event) {
-    _steered = true;
-    _point = event.localPosition;
-  }
-
-  @override
-  void dispose() {
-    _autopilot.dispose();
-    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final s = widget.settings;
     return LayoutBuilder(
       builder: (context, constraints) {
-        _size = constraints.biggest;
-        return MouseRegion(
-          onExit: (_) => _steered = false,
-          child: Listener(
-            behavior: HitTestBehavior.opaque,
-            onPointerDown: _steer,
-            onPointerMove: _steer,
-            onPointerHover: _steer,
-            onPointerUp: (_) => _steered = false,
-            child: Particles(
-              particles: _particles,
-              boundType: BoundType.wrapAround,
-              particlePhysics: _physics,
-            ),
+        final canvas = constraints.biggest;
+        if (canvas.isEmpty) return const SizedBox.shrink();
+        return Particles(
+          particles: _particles ??= _scatter(canvas),
+          boundType: BoundType.wrapAround,
+          // Read live: a changed mode or strength reaches the running
+          // scene.
+          interaction: ParticleInteraction(
+            mode: s.mode,
+            enableHover: true,
+            awayRadius: s.reach,
+            strength: s.strength,
+            connectPointer: s.lines,
+          ),
+          connectionStyle: const ConnectionStyle(
+            maxDistance: _lineReach,
+            color: Colors.white24,
+            strokeWidth: 1,
           ),
         );
       },
+    );
+  }
+}
+
+/// The controls of [FollowToy].
+class FollowControls extends StatelessWidget {
+  const FollowControls({
+    super.key,
+    required this.settings,
+    required this.onChanged,
+  });
+
+  final FollowSettings settings;
+
+  /// Applies a change to [settings].
+  final ValueChanged<VoidCallback> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = settings;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const ControlLabel('Pointer'),
+        const SizedBox(height: 8),
+        Segmented<PointerMode>(
+          options: const {
+            PointerMode.repel: 'Repel',
+            PointerMode.attract: 'Attract',
+            PointerMode.swirl: 'Swirl',
+          },
+          value: s.mode,
+          onChanged: (v) => onChanged(() => s.mode = v),
+        ),
+        const SizedBox(height: 18),
+        // Repelling moves the particles out of the way; it is not a force.
+        if (s.mode != PointerMode.repel) ...[
+          SliderRow(
+            label: 'Strength',
+            valueLabel: '${s.strength.round()} px/s²',
+            value: s.strength,
+            min: 100,
+            max: 2400,
+            onChanged: (v) =>
+                onChanged(() => s.strength = (v / 50).roundToDouble() * 50),
+          ),
+          const SizedBox(height: 10),
+        ],
+        SwitchRow(
+          label: 'Lines to pointer',
+          caption: 'connectPointer',
+          captionIsCode: true,
+          value: s.lines,
+          onChanged: (v) => onChanged(() => s.lines = v),
+        ),
+      ],
     );
   }
 }

@@ -8,6 +8,10 @@ import 'effect_catalog.dart';
 class EffectSettings {
   EffectSettings(EffectSpec spec)
       : backdrop = spec.backdrop,
+        wind = spec.windDefault,
+        // A gradient shows a word off better than the white it is written
+        // in by default.
+        palette = spec.id == EffectId.text ? 1 : 0,
         // Rising emoji read as reactions; falling is the constructor default.
         rising = spec.id == EffectId.emoji;
 
@@ -15,10 +19,10 @@ class EffectSettings {
   int? count;
   double speed = 1;
   double scale = 1;
-  double wind = 0;
+  double wind;
 
   /// Index into the effect's palettes; `0` is the effect's own colors.
-  int palette = 0;
+  int palette;
 
   /// Index into [backdrops]. Not part of the effect: it only dresses the
   /// stage.
@@ -29,8 +33,31 @@ class EffectSettings {
   /// Index into [shapeSets].
   int shapes = 0;
 
+  /// Whether shells ride up on rockets; `null` leaves that to the effect.
+  bool? rockets;
+
+  /// Whether the pointer moves the particles (network, text, shape, swarm).
   bool interactive = true;
+  PointerMode pointerMode = PointerMode.repel;
+  bool connectPointer = false;
   double connectDistance = 130;
+
+  /// What `ParticleEffect.text` writes.
+  String text = 'HELLO';
+
+  /// `null` makes the text as large as fits the stage.
+  double? fontSize;
+
+  /// Index into [shapeSources].
+  int shapeSource = 0;
+
+  /// Index into [warpOrigins].
+  int origin = 0;
+
+  /// Smoke as one plume instead of a bed along the bottom edge, and how
+  /// wide the plume is, as a fraction of the width of the stage.
+  bool plume = false;
+  double spread = plumeSpread;
 
   /// Index into [emojiSets] and [imageSets].
   int emojiSet = 0;
@@ -63,6 +90,7 @@ Widget buildEffect(
       return ParticleEffect.fireworks(
         controller: controller,
         autoPlay: true,
+        rockets: s.rockets,
         count: s.count,
         colors: colors,
         speed: s.speed,
@@ -182,7 +210,78 @@ Widget buildEffect(
     case EffectId.network:
       return ParticleEffect.network(
         interactive: s.interactive,
+        pointerMode: s.pointerMode,
+        connectPointer: s.connectPointer,
         connectDistance: s.connectDistance,
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.text:
+      return ParticleEffect.text(
+        text: s.text,
+        fontSize: s.fontSize,
+        interactive: s.interactive,
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.shape:
+      final source = shapeSources[s.shapeSource];
+      final asset = source.asset;
+      return ParticleEffect.shape(
+        icon: source.icon,
+        image: asset == null ? null : AssetImage(asset),
+        interactive: s.interactive,
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.swarm:
+      return ParticleEffect.swarm(
+        interactive: s.interactive,
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.trail:
+      return ParticleEffect.trail(
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.warp:
+      return ParticleEffect.warp(
+        origin: warpOrigins[s.origin].alignment,
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.bokeh:
+      return ParticleEffect.bokeh(
+        count: s.count,
+        colors: colors,
+        speed: s.speed,
+        scale: s.scale,
+        paused: paused,
+      );
+    case EffectId.smoke:
+      return ParticleEffect.smoke(
+        origin: s.plume ? plumeOrigin : null,
+        spread: s.plume ? s.spread : null,
+        wind: s.wind,
         count: s.count,
         colors: colors,
         speed: s.speed,
@@ -229,6 +328,16 @@ _Arg _arg(String text) => (_) => text;
 String _number(double value) => value == value.roundToDouble()
     ? value.toStringAsFixed(0)
     : value.toStringAsFixed(1);
+
+/// [value] as a Dart string literal.
+String _string(String value) {
+  final escaped = value
+      .replaceAll(r'\', r'\\')
+      .replaceAll("'", r"\'")
+      .replaceAll(r'$', r'\$')
+      .replaceAll('\n', r'\n');
+  return "'$escaped'";
+}
 
 String _color(Color color) {
   final hex = color.toARGB32().toRadixString(16).toUpperCase().padLeft(8, '0');
@@ -285,14 +394,37 @@ class _CodeWriter {
           list('shapes', shapeSets[s.shapes].code, isConst: false),
       ];
 
+  /// The icon or the image `ParticleEffect.shape` draws.
+  _Arg shapeSource(EffectSettings s) {
+    final source = shapeSources[s.shapeSource];
+    return _arg('${source.icon == null ? 'image' : 'icon'}: ${source.code}');
+  }
+
   String effect(EffectSpec spec, EffectSettings s) {
     final controller = spec.controllerName;
     final isConst = controller == null;
     final head = 'ParticleEffect.${spec.constructor}';
     final args = <_Arg>[
-      if (spec.hasWind && s.wind != 0) _arg('wind: ${_number(s.wind)}'),
+      if (spec.id == EffectId.text) ...[
+        _arg('text: ${_string(s.text)}'),
+        if (s.fontSize != null) _arg('fontSize: ${_number(s.fontSize!)}'),
+      ],
+      if (spec.id == EffectId.shape) shapeSource(s),
+      if (spec.id == EffectId.smoke && s.plume) ...[
+        _arg('origin: $plumeOriginCode'),
+        if (s.spread != plumeSpread)
+          _arg('spread: ${s.spread.toStringAsFixed(2)}'),
+      ],
+      if (spec.id == EffectId.warp && s.origin != 0)
+        _arg('origin: ${warpOrigins[s.origin].code}'),
+      if (spec.hasWind && s.wind != spec.windDefault)
+        _arg('wind: ${_number(s.wind)}'),
+      if (spec.followsPointer && !s.interactive) _arg('interactive: false'),
       if (spec.id == EffectId.network) ...[
-        if (!s.interactive) _arg('interactive: false'),
+        // Without `interactive` the pointer does nothing at all.
+        if (s.interactive && s.pointerMode != PointerMode.repel)
+          _arg('pointerMode: PointerMode.${s.pointerMode.name}'),
+        if (s.interactive && s.connectPointer) _arg('connectPointer: true'),
         if (s.connectDistance != 130)
           _arg('connectDistance: ${_number(s.connectDistance)}'),
       ],
@@ -317,6 +449,8 @@ class _CodeWriter {
       // Confetti waits for its controller; the others keep playing too.
       if (controller != null && spec.id != EffectId.confetti)
         _arg('autoPlay: true'),
+      if (spec.id == EffectId.fireworks && s.rockets != null)
+        _arg('rockets: ${s.rockets}'),
       if (spec.id == EffectId.confetti) ...[
         if (s.style != ConfettiStyle.cannons)
           _arg('style: ConfettiStyle.${s.style.name}'),

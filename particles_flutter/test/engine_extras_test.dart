@@ -368,5 +368,72 @@ void main() {
       }
       expect(particles.last.position, const Offset(11, 12));
     });
+
+    testWidgets('a list emptied and filled again in one go is scattered too',
+        (tester) async {
+      final particles = [for (var i = 0; i < 10; i++) _dot()];
+      await tester.pumpWidget(_host(Particles(
+        particles: particles,
+        random: Random(5),
+      )));
+      await _run(tester, 0.1);
+      // As many as before: nothing about the length says they are new.
+      particles
+        ..clear()
+        ..addAll([for (var i = 0; i < 10; i++) _dot()]);
+      await _run(tester, 0.1);
+      expect({for (final p in particles) p.position}.length, 10);
+      expect(
+        particles.where((p) => p.position.distance < 5),
+        isEmpty,
+        reason: 'piled up in the corner',
+      );
+
+      // More than before: the first ones are new as well.
+      particles
+        ..clear()
+        ..addAll([for (var i = 0; i < 16; i++) _dot()]);
+      await _run(tester, 0.1);
+      expect(particles.where((p) => p.position.distance < 5), isEmpty);
+    });
+
+    testWidgets('a particle put in the place of another is given a place',
+        (tester) async {
+      final particles = [
+        for (var i = 0; i < 6; i++) _dot(at: Offset(50.0 + i * 40, 100)),
+      ];
+      await tester.pumpWidget(_host(Particles(
+        particles: particles,
+        random: Random(6),
+      )));
+      await _run(tester, 0.1);
+      final kept = particles[1].position;
+      particles[0] = _dot(); // no place of its own: scattered
+      particles[2] = _dot(at: const Offset(7, 9)); // its own place: kept
+      // One that was in the scene and has wandered to the corner is not
+      // new, and is left where it is.
+      particles[3].position = Offset.zero;
+      await _run(tester, 0.1);
+      expect(particles[0].position, isNot(Offset.zero));
+      expect(particles[1].position, kept);
+      expect(particles[2].position, const Offset(7, 9));
+      expect(particles[3].position, Offset.zero);
+    });
+
+    testWidgets(
+        'a particle that moves to another running scene keeps its place',
+        (tester) async {
+      final first = [_dot(at: const Offset(120, 80))];
+      final second = [_dot(at: const Offset(30, 30))];
+      await tester.pumpWidget(_host(Column(children: [
+        Expanded(child: Particles(particles: first)),
+        Expanded(child: Particles(particles: second)),
+      ])));
+      await _run(tester, 0.1);
+      final traveller = first.removeAt(0)..position = const Offset(0, 0);
+      second.add(traveller);
+      await _run(tester, 0.1);
+      expect(traveller.position, Offset.zero);
+    });
   });
 }

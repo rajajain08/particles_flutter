@@ -1,30 +1,45 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../app/theme.dart';
 import '../widgets/controls.dart';
 import '../widgets/section_layout.dart';
 import '../widgets/surfaces.dart';
+import 'toys/bounce_toy.dart';
 import 'toys/comets_toy.dart';
+import 'toys/flock_toy.dart';
 import 'toys/follow_toy.dart';
-import 'toys/word_toy.dart';
+import 'toys/morph_toy.dart';
 
 enum _Toy {
   follow(
     'Follow',
     'Particles that follow the pointer',
-    'Two attractors at the pointer: one pulls from a distance, a smaller '
-        'one pushes back up close. The swarm circles, then drifts off.',
-    'Move the pointer over the stage',
-    FollowToy.code,
+    'ParticleInteraction lets the pointer gather the particles, stir them '
+        'or part them, and joins it to the ones nearby with lines.',
+    'Move the pointer, or press and drag',
   ),
-  word(
-    'Word',
-    'A word made of particles',
-    'The shape sampler turns text into points and a spring holds a grain '
-        'on each. Type a new word, or drag through the letters.',
-    'Drag through the letters',
-    WordToy.code,
+  morph(
+    'Morph',
+    'Shapes made of particles',
+    'Every grain has a target and a spring that pulls it there. Hand out '
+        'new targets and the same grains form the next shape.',
+    'Tap for the next shape',
+  ),
+  flock(
+    'Flock',
+    'A flock of birds',
+    'Flock steers the particles by three rules: keep apart, head the same '
+        'way, stay together. Change their weights while it flies.',
+    'The flock flees from the pointer',
+  ),
+  bounce(
+    'Bounce',
+    'Balls that bounce and come to rest',
+    'Edges that take some of the speed on every bounce, and a list of '
+        'particles that is edited while the scene runs.',
+    'Tap anywhere to throw in more balls',
+    // The balls come to rest along the bottom edge.
+    hintOnTop: true,
   ),
   comets(
     'Comets',
@@ -32,16 +47,21 @@ enum _Toy {
     'Color, opacity and a trail over each lifetime. Tap the stage for a '
         'burst of sparks.',
     'Tap anywhere for sparks',
-    CometsToy.code,
   );
 
-  const _Toy(this.label, this.title, this.blurb, this.hint, this.code);
+  const _Toy(
+    this.label,
+    this.title,
+    this.blurb,
+    this.hint, {
+    this.hintOnTop = false,
+  });
 
   final String label;
   final String title;
   final String blurb;
   final String hint;
-  final String code;
+  final bool hintOnTop;
 }
 
 /// Toys built directly on `Particles`, the widget every effect is made
@@ -55,12 +75,28 @@ class EngineSection extends StatefulWidget {
 
 class _EngineSectionState extends State<EngineSection> {
   _Toy _toy = _Toy.follow;
-  final _word = TextEditingController(text: 'flutter');
 
-  @override
-  void dispose() {
-    _word.dispose();
-    super.dispose();
+  /// Each toy keeps its settings, so coming back to one finds it the way
+  /// it was left.
+  final _follow = FollowSettings();
+  final _morph = MorphSettings();
+  final _flock = FlockSettings();
+  final _bounce = BounceSettings();
+
+  /// The code for the toy on the stage, as its controls are set.
+  String get _code => switch (_toy) {
+        _Toy.follow => FollowToy.code(_follow),
+        _Toy.morph => MorphToy.code(_morph),
+        _Toy.flock => FlockToy.code(_flock),
+        _Toy.bounce => BounceToy.code(_bounce),
+        _Toy.comets => CometsToy.code,
+      };
+
+  void _nextShape() {
+    const shapes = MorphShape.values;
+    setState(() {
+      _morph.shape = shapes[(_morph.shape.index + 1) % shapes.length];
+    });
   }
 
   Widget _stage() {
@@ -70,7 +106,8 @@ class _EngineSectionState extends State<EngineSection> {
         Positioned(
           left: 12,
           right: 12,
-          bottom: 14,
+          top: _toy.hintOnTop ? 14 : null,
+          bottom: _toy.hintOnTop ? null : 14,
           child: IgnorePointer(
             child: Center(
               child: StagePill(
@@ -84,15 +121,30 @@ class _EngineSectionState extends State<EngineSection> {
       child: KeyedSubtree(
         key: ValueKey(_toy),
         child: switch (_toy) {
-          _Toy.follow => const FollowToy(),
-          _Toy.word => WordToy(word: _word.text),
+          _Toy.follow => FollowToy(settings: _follow),
+          _Toy.morph => MorphToy(settings: _morph, onNext: _nextShape),
+          _Toy.flock => FlockToy(settings: _flock),
+          _Toy.bounce => BounceToy(
+              settings: _bounce,
+              onDrop: (at) => setState(() => _bounce.drop(at)),
+            ),
           _Toy.comets => const CometsToy(),
         },
       ),
     );
   }
 
+  /// The controls of the toy on the stage; the comets have none.
+  Widget? _controls() => switch (_toy) {
+        _Toy.follow => FollowControls(settings: _follow, onChanged: setState),
+        _Toy.morph => MorphControls(settings: _morph, onChanged: setState),
+        _Toy.flock => FlockControls(settings: _flock, onChanged: setState),
+        _Toy.bounce => BounceControls(settings: _bounce, onChanged: setState),
+        _Toy.comets => null,
+      };
+
   Widget _intro() {
+    final controls = _controls();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -110,37 +162,7 @@ class _EngineSectionState extends State<EngineSection> {
           _toy.blurb,
           style: Pg.ui(size: 13, color: Pg.textMuted, height: 1.45),
         ),
-        if (_toy == _Toy.word) ...[
-          const SizedBox(height: 14),
-          TextField(
-            controller: _word,
-            onChanged: (_) => setState(() {}),
-            maxLength: 10,
-            inputFormatters: [
-              FilteringTextInputFormatter.deny(RegExp(r'\s')),
-            ],
-            cursorColor: Pg.accent,
-            style: Pg.ui(size: 14),
-            decoration: InputDecoration(
-              isDense: true,
-              counterText: '',
-              hintText: 'Type a word',
-              hintStyle: Pg.ui(size: 14, color: Pg.textFaint),
-              filled: true,
-              fillColor: Pg.well,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(Pg.radiusSmall),
-                borderSide: const BorderSide(color: Pg.border),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(Pg.radiusSmall),
-                borderSide: const BorderSide(color: Pg.accent),
-              ),
-            ),
-          ),
-        ],
+        if (controls != null) ...[const SizedBox(height: 18), controls],
       ],
     );
   }
@@ -154,7 +176,7 @@ class _EngineSectionState extends State<EngineSection> {
           return StackedSection(
             stage: _stage(),
             controls: _intro(),
-            code: _toy.code,
+            code: _code,
           );
         }
         return Padding(
@@ -167,7 +189,7 @@ class _EngineSectionState extends State<EngineSection> {
               SizedBox(
                 // The code is the point here: give it a wider panel.
                 width: sidePanelWidth(width, roomy: 440),
-                child: SidePanel(controls: _intro(), code: _toy.code),
+                child: SidePanel(controls: _intro(), code: _code),
               ),
             ],
           ),

@@ -7,11 +7,13 @@ import '../widgets/surfaces.dart';
 import 'mocks/campfire_mock.dart';
 import 'mocks/like_mock.dart';
 import 'mocks/live_mock.dart';
+import 'mocks/music_mock.dart';
 import 'mocks/order_mock.dart';
 import 'mocks/reward_mock.dart';
 import 'mocks/sign_in_mock.dart';
 import 'mocks/sleep_mock.dart';
 import 'mocks/weather_mock.dart';
+import 'mocks/welcome_mock.dart';
 
 /// One mock screen and what there is to say about it.
 class _UseCase {
@@ -49,6 +51,22 @@ const _useCases = <_UseCase>[
         'point you touched and float away.',
     code: LikeMock.code,
     screen: LikeMock(),
+  ),
+  _UseCase(
+    kind: 'Welcome',
+    title: 'A headline written in particles',
+    blurb: 'Press Next. Each page hands the effect a new word, and the '
+        'particles that spelled the last one rearrange into it.',
+    code: WelcomeMock.code,
+    screen: WelcomeMock(),
+  ),
+  _UseCase(
+    kind: 'Music',
+    title: 'Soft lights behind a player',
+    blurb: 'Bokeh drawn under the whole screen. Pause the track and the '
+        'lights hold still with it.',
+    code: MusicMock.code,
+    screen: MusicMock(),
   ),
   _UseCase(
     kind: 'Weather',
@@ -184,7 +202,7 @@ class _Header extends StatelessWidget {
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 620),
             child: Text(
-              'Eight screens you have probably built. Tap around in them: '
+              'Ten screens you have probably built. Tap around in them: '
               'they are live. The code beside each one is all the particle '
               'code it has.',
               style: Pg.ui(size: 14.5, color: Pg.textMuted, height: 1.5),

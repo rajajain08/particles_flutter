@@ -706,10 +706,6 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
   double _trailClock = 0;
   static const double _trailInterval = 1 / 64;
 
-  /// How many entries of the particle list the engine has already placed;
-  /// particles added to the list later are scattered when they turn up.
-  int _placed = 0;
-
   @override
   void initState() {
     super.initState();
@@ -776,6 +772,7 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
       // The same particles may have run in another engine before (a
       // re-keyed widget); their old trail does not belong here.
       p.clearTrail();
+      p.placed = true;
       if (emitter != null) continue;
       if (!p.hasExplicitStartPosition) {
         p.updatePosition = _randomPlace(p, width, height);
@@ -788,7 +785,6 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
       }
     }
 
-    _placed = _source.length;
     _emitCountdown = 0;
     if (emitter != null) {
       // An Emitter subclass with its own emit() releases the particles
@@ -876,19 +872,6 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
     _refreshStorage();
 
     final particles = _particles;
-    if (_emitter == null) {
-      // Particles added to the list after the scene started have not been
-      // given a place yet.
-      if (particles.length > _placed) {
-        for (int index = _placed; index < particles.length; index++) {
-          final p = particles[index];
-          if (!p.hasExplicitStartPosition && p.position == Offset.zero) {
-            p.position = _randomPlace(p, width, height);
-          }
-        }
-      }
-      _placed = particles.length;
-    }
     // The pointer's pull comes first, so that this frame's physics (a
     // speed cap, say) and edges get the last word.
     _applyPointer(deltaTime);
@@ -946,6 +929,16 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
       // every time round: a callback may have edited the list.)
       if (window != null && index >= window.head) break;
       final p = list[index];
+      if (!p.placed) {
+        // New to the scene — added to the list, or put in the place of
+        // another — and not yet given somewhere to be.
+        p.placed = true;
+        if (emitter == null &&
+            !p.hasExplicitStartPosition &&
+            p.position == Offset.zero) {
+          p.position = _randomPlace(p, width, height);
+        }
+      }
       // How far the edges are moved in for this particle when it bounces.
       double insetX = 0, insetY = 0;
 

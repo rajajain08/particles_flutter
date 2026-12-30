@@ -1,19 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:particles_flutter/particles_flutter.dart';
 
-/// The sixteen ready-made effects, in the order the picker shows them.
+/// The twenty-three ready-made effects, in the order the picker shows
+/// them (and in the order of [effectSpecs]).
 enum EffectId {
   fireworks,
   confetti,
+  text,
   snow,
+  swarm,
+  trail,
   rain,
   hearts,
   sparkles,
+  shape,
   petals,
   fire,
+  smoke,
   embers,
   starfield,
   shootingStars,
+  warp,
+  bokeh,
   fireflies,
   bubbles,
   network,
@@ -79,7 +87,13 @@ class EffectSpec {
     required this.countShown,
     this.countDefault,
     this.palettes = const [],
+    this.blendsColors = false,
+    this.speedMin = 0.2,
+    this.speedMax = 3,
     this.hasWind = false,
+    this.windDefault = 0,
+    this.windMax = 300,
+    this.windStep = 10,
     this.streams = false,
     this.controllerName,
     this.fireLabel,
@@ -111,7 +125,22 @@ class EffectSpec {
   /// The effect's own colors first, then alternatives. Empty for effects
   /// without a `colors` option.
   final List<Palette> palettes;
+
+  /// Whether the effect runs its colors through the shape as a gradient,
+  /// from left to right, instead of picking one for each particle.
+  final bool blendsColors;
+
+  /// The ends of the speed slider.
+  final double speedMin;
+  final double speedMax;
+
   final bool hasWind;
+
+  /// The documented default of `wind`, the farthest the slider goes to
+  /// either side, and the steps it moves in, all in px/s.
+  final double windDefault;
+  final double windMax;
+  final double windStep;
 
   /// Whether the particles are released over time from an edge. Such an
   /// effect starts its stream again when its count, scale or colors
@@ -125,6 +154,14 @@ class EffectSpec {
   final String? stageHint;
 
   bool get firesOnDemand => controllerName != null;
+
+  /// Whether the effect has an `interactive` option: the pointer moves its
+  /// particles unless that is switched off.
+  bool get followsPointer =>
+      id == EffectId.network ||
+      id == EffectId.text ||
+      id == EffectId.shape ||
+      id == EffectId.swarm;
 }
 
 const _ice = Palette('Ice', [
@@ -177,6 +214,17 @@ const _greenFlame = Palette('Green flame', [
   Color(0xFF22C55E),
   Color(0xFF15803D),
   Color(0xFF052E16),
+]);
+
+/// The playground's own accent, violet to amber.
+const _playground = Palette('Playground', [
+  Color(0xFF8B5CF6),
+  Color(0xFFEC4899),
+  Color(0xFFF59E0B),
+]);
+const _neon = Palette('Neon', [
+  Color(0xFF7CF7FF),
+  Color(0xFFB69CFF),
 ]);
 
 const _white = [Color(0xFFFFFFFF), Color(0xFFEAF4FF), Color(0xFFDCEBFA)];
@@ -248,6 +296,28 @@ const effectSpecs = <EffectSpec>[
     stageHint: 'Tap anywhere to fire again',
   ),
   EffectSpec(
+    id: EffectId.text,
+    title: 'Text',
+    constructor: 'text',
+    icon: Icons.text_fields_rounded,
+    blurb: 'A word written in particles. Type another and the same '
+        'particles rearrange into it. The pointer parts them.',
+    backdrop: _space,
+    countLabel: 'Count',
+    countMin: 100,
+    countMax: 6000,
+    countShown: 1500,
+    palettes: [
+      Palette('Default', [Color(0xFFFFFFFF)]),
+      _playground,
+      _neon,
+      _gold,
+      _ink,
+    ],
+    blendsColors: true,
+    stageHint: 'Move the pointer through the letters',
+  ),
+  EffectSpec(
     id: EffectId.snow,
     title: 'Snow',
     constructor: 'snow',
@@ -261,6 +331,57 @@ const effectSpecs = <EffectSpec>[
     countShown: 250,
     palettes: [Palette('Default', _white), _ice, _aurora, _ink],
     hasWind: true,
+  ),
+  EffectSpec(
+    id: EffectId.swarm,
+    title: 'Swarm',
+    constructor: 'swarm',
+    icon: Icons.near_me_outlined,
+    blurb: 'A flock that turns together, splits up and finds itself '
+        'again. It parts around the pointer.',
+    backdrop: _dusk,
+    countLabel: 'Count',
+    countMin: 10,
+    countMax: 1500,
+    countShown: 300,
+    palettes: [
+      Palette('Default', [
+        Color(0xFFFFFFFF),
+        Color(0xFFDCEBFF),
+        Color(0xFFB9D4FF),
+        Color(0xFFFFE9C9),
+      ]),
+      _aurora,
+      _gold,
+      _ink,
+    ],
+    stageHint: 'Move the pointer through the flock',
+  ),
+  EffectSpec(
+    id: EffectId.trail,
+    title: 'Trail',
+    constructor: 'trail',
+    icon: Icons.gesture_rounded,
+    blurb: 'Glints and a glowing line behind the pointer or a finger. '
+        'Nothing is drawn while it rests.',
+    backdrop: _plum,
+    countLabel: 'Glints at once',
+    countMin: 10,
+    countMax: 400,
+    countShown: 90,
+    countDefault: 90,
+    palettes: [
+      Palette('Default', [
+        Color(0xFFFFFFFF),
+        Color(0xFFFFE08A),
+        Color(0xFFFFD166),
+        Color(0xFFFFB703),
+        Color(0xFFFF9EC4),
+      ]),
+      _ice,
+      _aurora,
+      _mint,
+    ],
   ),
   EffectSpec(
     id: EffectId.rain,
@@ -338,6 +459,28 @@ const effectSpecs = <EffectSpec>[
     ],
   ),
   EffectSpec(
+    id: EffectId.shape,
+    title: 'Shape',
+    constructor: 'shape',
+    icon: Icons.category_outlined,
+    blurb: 'An icon or an image drawn in particles: a logo that assembles '
+        'itself. An image keeps its own colors.',
+    backdrop: _plum,
+    countLabel: 'Count',
+    countMin: 100,
+    countMax: 6000,
+    countShown: 1500,
+    palettes: [
+      Palette('Default', [Color(0xFFFFFFFF)]),
+      _playground,
+      _neon,
+      _rose,
+      _ink,
+    ],
+    blendsColors: true,
+    stageHint: 'Move the pointer through the shape',
+  ),
+  EffectSpec(
     id: EffectId.petals,
     title: 'Petals',
     constructor: 'petals',
@@ -392,6 +535,43 @@ const effectSpecs = <EffectSpec>[
       _violetFlame,
       _greenFlame,
     ],
+    streams: true,
+  ),
+  EffectSpec(
+    id: EffectId.smoke,
+    title: 'Smoke',
+    constructor: 'smoke',
+    icon: Icons.cloud_outlined,
+    blurb: 'Puffs that swell and thin as they climb, from the whole '
+        'bottom edge or as a plume from one spot.',
+    backdrop: _night,
+    countLabel: 'Count',
+    countMin: 20,
+    countMax: 1500,
+    countShown: 300,
+    palettes: [
+      Palette('Default', [
+        Color(0xFF8F949B),
+        Color(0xFFA4A9AF),
+        Color(0xFF7C8188),
+        Color(0xFF999EA5),
+      ]),
+      Palette('Steam', [
+        Color(0xFFFFFFFF),
+        Color(0xFFF1F5F9),
+        Color(0xFFE2E8F0),
+      ]),
+      _ink,
+      Palette('Potion', [
+        Color(0xFFC4B5FD),
+        Color(0xFFA78BFA),
+        Color(0xFFF0ABFC),
+      ]),
+    ],
+    hasWind: true,
+    windDefault: 12,
+    windMax: 120,
+    windStep: 4,
     streams: true,
   ),
   EffectSpec(
@@ -466,6 +646,58 @@ const effectSpecs = <EffectSpec>[
     ],
   ),
   EffectSpec(
+    id: EffectId.warp,
+    title: 'Warp',
+    constructor: 'warp',
+    icon: Icons.rocket_launch_outlined,
+    blurb: 'Stars streaking past. Speed takes it from drifting dots to '
+        'hyperspace, and a change of speed is eased in.',
+    backdrop: _space,
+    countLabel: 'Count',
+    countMin: 40,
+    countMax: 2000,
+    countShown: 300,
+    palettes: [
+      Palette('Default', [
+        Color(0xFFFFFFFF),
+        Color(0xFFCFE0FF),
+        Color(0xFFBFD0FF),
+        Color(0xFFFFF1D6),
+        Color(0xFFE2CFFF),
+      ]),
+      _ice,
+      _aurora,
+      _gold,
+    ],
+    speedMin: 0.3,
+    speedMax: 6,
+  ),
+  EffectSpec(
+    id: EffectId.bokeh,
+    title: 'Bokeh',
+    constructor: 'bokeh',
+    icon: Icons.blur_circular_rounded,
+    blurb: 'Large, soft, out-of-focus lights that breathe and add up '
+        'where they overlap. Made for dark backgrounds.',
+    backdrop: _plum,
+    countLabel: 'Count',
+    countMin: 5,
+    countMax: 300,
+    countShown: 50,
+    palettes: [
+      Palette('Default', [
+        Color(0xFFFFD7A1),
+        Color(0xFFFFB5C8),
+        Color(0xFFA7D4FF),
+        Color(0xFFFFF0CC),
+        Color(0xFFC6B5FF),
+      ]),
+      _aurora,
+      _ice,
+      _gold,
+    ],
+  ),
+  EffectSpec(
     id: EffectId.fireflies,
     title: 'Fireflies',
     constructor: 'fireflies',
@@ -515,7 +747,7 @@ const effectSpecs = <EffectSpec>[
     constructor: 'network',
     icon: Icons.hub_outlined,
     blurb: 'Drifting dots joined by lines when they pass close. The '
-        'pointer pushes them.',
+        'pointer pushes, gathers or stirs them.',
     backdrop: _night,
     countLabel: 'Count',
     countMin: 10,
@@ -640,3 +872,57 @@ const imageSets = <ImageSet>[
   ImageSet('Snowflakes', ['assets/snowflake.png']),
   ImageSet('Coins', ['assets/coin.png']),
 ];
+
+/// Something for `ParticleEffect.shape` to draw: an icon or a bundled
+/// image.
+class ShapeSource {
+  const ShapeSource.icon(this.name, IconData this.icon, this.code)
+      : asset = null;
+
+  const ShapeSource.image(this.name, String this.asset)
+      : icon = null,
+        code = "AssetImage('$asset')";
+
+  final String name;
+  final IconData? icon;
+  final String? asset;
+
+  /// The Dart expression for the icon or the image, as the code panel
+  /// prints it.
+  final String code;
+}
+
+const shapeSources = <ShapeSource>[
+  ShapeSource.icon('Heart', Icons.favorite, 'Icons.favorite'),
+  ShapeSource.icon('Star', Icons.star_rounded, 'Icons.star_rounded'),
+  ShapeSource.icon('Bolt', Icons.bolt, 'Icons.bolt'),
+  ShapeSource.icon('Dash', Icons.flutter_dash, 'Icons.flutter_dash'),
+  ShapeSource.image('Coin', 'assets/coin.png'),
+];
+
+/// A named point for the stars of `ParticleEffect.warp` to come from.
+class WarpOrigin {
+  const WarpOrigin(this.name, this.code, this.alignment);
+
+  final String name;
+
+  /// The Dart expression for [alignment], as the code panel prints it.
+  final String code;
+  final Alignment alignment;
+}
+
+const warpOrigins = <WarpOrigin>[
+  WarpOrigin('Center', 'Alignment.center', Alignment.center),
+  WarpOrigin('Left', 'Alignment(-0.6, 0)', Alignment(-0.6, 0)),
+  WarpOrigin('Right', 'Alignment(0.6, 0)', Alignment(0.6, 0)),
+  WarpOrigin('Low', 'Alignment(0, 0.6)', Alignment(0, 0.6)),
+];
+
+/// Where the plume of `ParticleEffect.smoke` rises from when it is asked
+/// for one, and the Dart expression for it.
+const plumeOrigin = Alignment.bottomCenter;
+const plumeOriginCode = 'Alignment.bottomCenter';
+
+/// How wide a plume is when `spread` is left out, as a fraction of the
+/// width of the widget.
+const plumeSpread = 0.12;

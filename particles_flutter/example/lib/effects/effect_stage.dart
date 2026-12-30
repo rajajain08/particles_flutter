@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:particles_flutter/particles_flutter.dart';
 
+import '../app/theme.dart';
 import '../widgets/surfaces.dart';
 import 'effect_catalog.dart';
 import 'effect_settings.dart';
@@ -50,8 +51,20 @@ class EffectStage extends StatelessWidget {
         child: effect,
       );
     }
+    final backdrop = backdrops[settings.backdrop].colors;
+    if (spec.id == EffectId.trail) {
+      // A trail draws nothing until the pointer moves: the stage says what
+      // to do, under the effect.
+      effect = Stack(
+        fit: StackFit.expand,
+        children: [
+          _Invitation(onLight: backdrop.first.computeLuminance() > 0.5),
+          effect,
+        ],
+      );
+    }
     return Stage(
-      backdrop: backdrops[settings.backdrop].colors,
+      backdrop: backdrop,
       overlays: [
         Positioned(
           top: 12,
@@ -98,10 +111,51 @@ class EffectStage extends StatelessWidget {
   }
 
   String? _hint(TapMode tapMode) {
-    if (spec.id == EffectId.network && !settings.interactive) return null;
+    if (spec.followsPointer && !settings.interactive) return null;
     if (spec.id == EffectId.confetti && tapMode == TapMode.atPoint) {
       return 'Tap anywhere to pop it there';
     }
     return spec.stageHint;
+  }
+}
+
+/// What the stage of the trail shows while there is no trail: where to
+/// move the pointer.
+class _Invitation extends StatelessWidget {
+  const _Invitation({required this.onLight});
+
+  /// Whether the backdrop is a light one, and so needs dark type.
+  final bool onLight;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = onLight ? const Color(0xFF15161A) : Pg.text;
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      // Scaled down rather than cut off on a very small stage.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.gesture_rounded,
+              size: 34,
+              color: ink.withValues(alpha: 0.5),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Move the pointer here',
+              style: Pg.display(size: 20, color: ink.withValues(alpha: 0.86)),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'or drag a finger across the stage',
+              style: Pg.ui(size: 13, color: ink.withValues(alpha: 0.5)),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

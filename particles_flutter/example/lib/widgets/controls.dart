@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app/theme.dart';
 
@@ -342,7 +343,8 @@ class PillChip extends StatelessWidget {
 }
 
 /// A row of round color swatches, one selected. Each swatch shows a list of
-/// colors as a top-to-bottom gradient ([blend]) or as equal stripes.
+/// colors as a gradient ([blend]: top to bottom, or left to right with
+/// [sideways]) or as equal stripes.
 class SwatchPicker extends StatelessWidget {
   const SwatchPicker({
     super.key,
@@ -351,6 +353,7 @@ class SwatchPicker extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     this.blend = false,
+    this.sideways = false,
   });
 
   final List<List<Color>> swatches;
@@ -358,6 +361,7 @@ class SwatchPicker extends StatelessWidget {
   final int selected;
   final ValueChanged<int> onSelected;
   final bool blend;
+  final bool sideways;
 
   @override
   Widget build(BuildContext context) {
@@ -388,13 +392,8 @@ class SwatchPicker extends StatelessWidget {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(color: Pg.borderStrong),
-                      gradient: blend
-                          ? LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: swatches[i],
-                            )
-                          : _stripes(swatches[i]),
+                      gradient:
+                          blend ? _blend(swatches[i]) : _stripes(swatches[i]),
                     ),
                   ),
                 ),
@@ -404,6 +403,13 @@ class SwatchPicker extends StatelessWidget {
       ],
     );
   }
+
+  LinearGradient _blend(List<Color> colors) => LinearGradient(
+        begin: sideways ? Alignment.centerLeft : Alignment.topCenter,
+        end: sideways ? Alignment.centerRight : Alignment.bottomCenter,
+        // A gradient needs two colors, even for a plain one.
+        colors: colors.length == 1 ? [colors.first, colors.first] : colors,
+      );
 
   /// Hard-edged diagonal stripes, one per color.
   static LinearGradient _stripes(List<Color> colors) {
@@ -494,6 +500,79 @@ class SwitchRow extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A one-line text field in a well.
+///
+/// The field keeps what is typed in it. [value] only replaces that when it
+/// is changed from outside, by a reset say.
+class TextEntry extends StatefulWidget {
+  const TextEntry({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.hint,
+    this.maxLength = 12,
+    this.allowSpaces = true,
+  });
+
+  final String value;
+  final ValueChanged<String> onChanged;
+  final String? hint;
+  final int maxLength;
+  final bool allowSpaces;
+
+  @override
+  State<TextEntry> createState() => _TextEntryState();
+}
+
+class _TextEntryState extends State<TextEntry> {
+  late final _controller = TextEditingController(text: widget.value);
+
+  @override
+  void didUpdateWidget(TextEntry oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != _controller.text) _controller.text = widget.value;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: _controller,
+      onChanged: widget.onChanged,
+      maxLength: widget.maxLength,
+      inputFormatters: [
+        if (!widget.allowSpaces)
+          FilteringTextInputFormatter.deny(RegExp(r'\s')),
+      ],
+      cursorColor: Pg.accent,
+      style: Pg.ui(size: 14),
+      decoration: InputDecoration(
+        isDense: true,
+        counterText: '',
+        hintText: widget.hint,
+        hintStyle: Pg.ui(size: 14, color: Pg.textFaint),
+        filled: true,
+        fillColor: Pg.well,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(Pg.radiusSmall),
+          borderSide: const BorderSide(color: Pg.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(Pg.radiusSmall),
+          borderSide: const BorderSide(color: Pg.accent),
         ),
       ),
     );

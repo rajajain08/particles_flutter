@@ -127,6 +127,12 @@ abstract class Particle {
   /// the caller placed it (explicit start, e.g. text/image particle shapes).
   final bool hasExplicitStartPosition;
 
+  /// Whether an engine has taken this particle in: given it a place, or
+  /// found it with one. What tells a particle that has just been put into
+  /// a running list from the ones that were there.
+  @internal
+  bool placed = false;
+
   /// Base color of the particle.
   ///
   /// With a [lifetime], [endColor] or [colorGradient] animate away from this
