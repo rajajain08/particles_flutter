@@ -324,6 +324,15 @@ class BurstEmitter {
   /// [at] overrides [position] for that burst.
   void trigger({Offset? at}) => _pendingTriggers.add(at);
 
+  /// Forgets every burst that has been asked for and not yet fired, but
+  /// the most recent. The engine calls it when a scene that was out of
+  /// sight is seen again, so that what piled up meanwhile is one burst.
+  @internal
+  void keepLastTrigger() {
+    final waiting = _pendingTriggers.length;
+    if (waiting > 1) _pendingTriggers.removeRange(0, waiting - 1);
+  }
+
   /// Attaches the emitter to an engine. Called by [Particles]; you only need
   /// it when driving an emitter by hand.
   ///

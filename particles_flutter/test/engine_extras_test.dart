@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:particles_flutter/particles_flutter.dart';
+import 'package:particles_flutter/src/painters/sprite_batch.dart';
 
 Widget _host(Widget child, {Size size = const Size(400, 300)}) => MaterialApp(
       home: Center(
@@ -439,6 +440,169 @@ void main() {
       await _run(tester, 1);
       expect(mover.position.dx, closeTo(before + 100, 6));
     });
+
+    testWidgets('out of sight it schedules no frames at all', (tester) async {
+      for (final hide in <Widget Function(Widget)>[
+        (child) => Offstage(child: child),
+        (child) => Opacity(opacity: 0, child: child),
+        (child) => IndexedStack(index: 0, children: [const SizedBox(), child]),
+      ]) {
+        final mover = _dot(velocity: const Offset(100, 0));
+        // A global key: the scene keeps its state as it is moved out of
+        // hiding.
+        final key = GlobalKey();
+        Widget scene({required bool hidden}) {
+          final particles = Particles(key: key, particles: [mover]);
+          return _host(hidden ? hide(particles) : particles);
+        }
+
+        await tester.pumpWidget(scene(hidden: true));
+        await _run(tester, 0.2);
+        var scheduled = 0;
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          if (tester.binding.hasScheduledFrame) scheduled++;
+        }
+        expect(scheduled, 0, reason: 'the app is idle');
+        final parked = mover.position;
+
+        // Seen: it wakes by itself and carries on.
+        await tester.pumpWidget(scene(hidden: false));
+        await _run(tester, 0.5);
+        expect(tester.binding.hasScheduledFrame, isTrue);
+        expect(mover.position.dx, greaterThan(parked.dx + 30));
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('scrolled just out of a list it sleeps, and wakes on return',
+        (tester) async {
+      final mover =
+          _dot(velocity: const Offset(40, 0), at: const Offset(10, 50));
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      await tester.pumpWidget(MaterialApp(
+        home: ListView(
+          controller: scroll,
+          children: [
+            SizedBox(height: 200, child: Particles(particles: [mover])),
+            for (var i = 0; i < 20; i++) const SizedBox(height: 200),
+          ],
+        ),
+      ));
+      await _run(tester, 0.2);
+      // Off the screen, but near enough for the list to keep it alive.
+      scroll.jumpTo(300);
+      await _run(tester, 0.2);
+      final parked = mover.position;
+      await _run(tester, 1);
+      expect(mover.position, parked);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      scroll.jumpTo(0);
+      await _run(tester, 0.5);
+      expect(mover.position.dx, closeTo(parked.dx + 20, 4));
+    });
+
+    testWidgets('it stays asleep through a rebuild, and a pause, out of sight',
+        (tester) async {
+      final mover = _dot(velocity: const Offset(100, 0));
+      Widget scene({bool paused = false, bool hidden = true}) => _host(Offstage(
+            offstage: hidden,
+            child: Particles(particles: [mover], paused: paused),
+          ));
+      await tester.pumpWidget(scene());
+      await _run(tester, 0.2);
+      await tester.pumpWidget(scene(paused: true));
+      await _run(tester, 0.1);
+      await tester.pumpWidget(scene());
+      await _run(tester, 0.2);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      final parked = mover.position;
+      // Paused when it comes into view: seen, but still.
+      await tester.pumpWidget(scene(paused: true, hidden: false));
+      await _run(tester, 0.3);
+      expect(mover.position, parked);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      await tester.pumpWidget(scene(hidden: false));
+      await _run(tester, 0.3);
+      expect(mover.position.dx, greaterThan(parked.dx + 15));
+    });
+
+    testWidgets('bursts asked for out of sight do not all go off on return',
+        (tester) async {
+      final controller = BurstEmitterController();
+      final emitter = BurstEmitter(
+        controller: controller,
+        particleCount: 20,
+        maxPoolSize: 2000,
+        particleFactory: (i, n) => _dot(lifetime: 5),
+      );
+      Widget scene({required bool hidden}) => _host(Offstage(
+            offstage: hidden,
+            child: Particles(particles: const [], burstEmitters: [emitter]),
+          ));
+      await tester.pumpWidget(scene(hidden: true));
+      await _run(tester, 0.2);
+      for (var i = 0; i < 50; i++) {
+        controller.trigger();
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(emitter.particles, isEmpty);
+      await tester.pumpWidget(scene(hidden: false));
+      await _run(tester, 0.2);
+      // One burst stands for the fifty.
+      expect(emitter.particles, hasLength(20));
+
+      // In sight, every one counts.
+      controller
+        ..trigger()
+        ..trigger();
+      await _run(tester, 0.1);
+      expect(emitter.particles, hasLength(60));
+    });
+
+    testWidgets('a burst asked for in the frame it comes into view is fired',
+        (tester) async {
+      final controller = BurstEmitterController();
+      final emitter = BurstEmitter(
+        controller: controller,
+        particleCount: 12,
+        particleFactory: (i, n) => _dot(lifetime: 5),
+      );
+      Widget scene({required bool hidden}) => _host(Offstage(
+            offstage: hidden,
+            child: Particles(particles: const [], burstEmitters: [emitter]),
+          ));
+      await tester.pumpWidget(scene(hidden: true));
+      await _run(tester, 0.3);
+      controller.trigger();
+      await tester.pumpWidget(scene(hidden: false));
+      await _run(tester, 0.2);
+      expect(emitter.particles, hasLength(12));
+    });
+  });
+
+  group('shared images', () {
+    testWidgets('memory pressure reaches them after the last scene has gone',
+        (tester) async {
+      await tester.pumpWidget(_host(Particles(
+        particles: [for (var i = 0; i < 40; i++) _dot()],
+      )));
+      await _run(tester, 0.1);
+      final sheet = SpriteSheet.instance.image;
+      expect(sheet.debugDisposed, isFalse);
+      await tester.pumpWidget(const SizedBox());
+      tester.binding.handleMemoryPressure();
+      expect(sheet.debugDisposed, isTrue);
+
+      // The next scene builds its own again.
+      await tester.pumpWidget(_host(Particles(
+        particles: [for (var i = 0; i < 40; i++) _dot()],
+      )));
+      await _run(tester, 0.1);
+      expect(tester.takeException(), isNull);
+      expect(SpriteSheet.instance.image.debugDisposed, isFalse);
+    });
   });
 
   group('growing the list', () {
@@ -517,6 +681,42 @@ void main() {
     });
 
     testWidgets(
+        'one added from onTick or onParticleExpired is never drawn unplaced',
+        (tester) async {
+      final seenAtCorner = <Particle>[];
+      final added = <Particle>[];
+      late List<Particle> particles;
+      particles = [
+        for (var i = 0; i < 4; i++) _Witness(seenAtCorner, lifetime: 0.2),
+      ];
+      var frame = 0;
+      await tester.pumpWidget(_host(Particles(
+        particles: particles,
+        random: Random(8),
+        onParticleExpired: (_) {
+          if (added.length < 12) {
+            final fresh = _Witness(seenAtCorner);
+            added.add(fresh);
+            particles.add(fresh);
+          }
+        },
+        onTick: (list, _) {
+          if (++frame % 5 == 0 && added.length < 24) {
+            final fresh = _Witness(seenAtCorner);
+            added.add(fresh);
+            list.add(fresh);
+          }
+        },
+      )));
+      await _run(tester, 1.5);
+      expect(added.length, greaterThan(12));
+      expect(seenAtCorner, isEmpty);
+      for (final p in added) {
+        expect(p.position.distance, greaterThan(5));
+      }
+    });
+
+    testWidgets(
         'a particle that moves to another running scene keeps its place',
         (tester) async {
       final first = [_dot(at: const Offset(120, 80))];
@@ -552,5 +752,19 @@ class _Vortex extends ParticlePhysics {
     calls++;
     return super.integrate(velocity, position, deltaTime,
         time: time, cruiseVelocity: cruiseVelocity);
+  }
+}
+
+/// A particle that notes when it is painted in the top-left corner, where
+/// one that was never given a place would be.
+class _Witness extends Particle {
+  _Witness(this.seenAtCorner, {super.lifetime})
+      : super(color: const Color(0xFFFFFFFF), velocity: Offset.zero);
+
+  final List<Particle> seenAtCorner;
+
+  @override
+  void drawParticle(Canvas canvas, Size size) {
+    if (position.distance < 5) seenAtCorner.add(this);
   }
 }

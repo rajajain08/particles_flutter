@@ -682,6 +682,9 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
   /// looking: the widget is scrolled away, offstage or fully transparent.
   int _ticksSincePaint = 0;
 
+  /// Whether the clock is stopped because the scene is out of sight.
+  bool _asleep = false;
+
   /// Trail points are recorded on this clock, not once per frame, so a
   /// trail is as long on a 120 Hz display as on a 60 Hz one.
   double _trailClock = 0;
@@ -700,9 +703,21 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
 
   void _sawPaint() {
     _ticksSincePaint = 0;
+    if (_asleep) _wake();
     // The painter is about to read the list: make sure an edit made since
     // the last tick does not put a waiting particle on the canvas.
     _released?.sync();
+  }
+
+  /// Starts the clock again after the scene was out of sight.
+  void _wake() {
+    _asleep = false;
+    // Bursts asked for while nobody was looking do not all go off at once
+    // now: the latest one stands for them.
+    for (final burst in widget.burstEmitters) {
+      burst.keepLastTrigger();
+    }
+    if (!widget.paused) _runner.resume();
   }
 
   /// Repaints without advancing the simulation: text particles redo their
@@ -834,11 +849,15 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
   void _tick(double rawDeltaTime, double _) {
     if (!mounted || !_initialized) return;
     if (++_ticksSincePaint > 3 && !widget.simulateWhenHidden) {
-      // Not painted for a few frames: out of sight. Keep asking for a
-      // repaint (that is how we find out we are visible again) and leave
-      // the scene as it is.
+      // Not painted for a few frames: out of sight. Leave the scene as it
+      // is and stop the clock, so that nothing is scheduled on its account.
+      // One last request to be repainted stays with the render object; it
+      // is honoured the moment the widget is seen again, and the painter
+      // starts the clock ([_sawPaint]).
       _ticksSincePaint = 4;
+      _asleep = true;
       _pulse.ping();
+      _runner.pause();
       return;
     }
     var deltaTime = rawDeltaTime;
@@ -864,6 +883,9 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
       // Callbacks above may have edited the list; so may this one.
       _released?.sync();
       onTick(particles, deltaTime);
+      _released?.sync();
+      // What it put into the scene is given a place before it is painted.
+      _placeNewcomers();
     }
     _released?.sync();
     _updateLines();
@@ -886,6 +908,26 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
     } else if (_burstsBusy) {
       _burstsBusy = false;
       widget.onBurstsComplete?.call();
+    }
+  }
+
+  /// Gives the particles that have just been put into the scene, and have
+  /// no place of their own, somewhere to be. ([_advance] does the same for
+  /// what it comes across; this is for particles added after it ran.)
+  void _placeNewcomers() {
+    final list = _storage;
+    final window = _window;
+    final emitter = _emitter;
+    final count = window == null ? list.length : window.head;
+    for (int index = 0; index < count && index < list.length; index++) {
+      final p = list[index];
+      if (p.hasBeenPlaced) continue;
+      p.hasBeenPlaced = true;
+      if (!p.hasExplicitStartPosition && p.position == Offset.zero) {
+        p.position = emitter == null
+            ? _randomPlace(p, _size.width, _size.height)
+            : emitter.spawnPosition(_size, _rng);
+      }
     }
   }
 
@@ -1047,10 +1089,12 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
     if (oldWidget.paused != widget.paused) {
       if (widget.paused) {
         _runner.pause();
-      } else {
+      } else if (!_asleep) {
         _runner.resume();
       }
     }
+    // Asked to keep going out of sight, while asleep out of sight.
+    if (_asleep && widget.simulateWhenHidden) _wake();
 
     // If the burst emitter list changed, detach emitters that are gone
     // (stops their schedule + frees pools) and attach the new ones.
@@ -1098,7 +1142,6 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
     if (_initialized) widget.burstEmitters.forEach(_detach);
     // The copies of this scene's images and emoji, packed for batching.
     ImageAtlas.release(_particles);
-    _CacheWarden.engineStopped();
     _pulse.dispose();
     super.dispose();
   }
@@ -1784,18 +1827,20 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
 /// Gives back the images shared by every engine — the sprite sheet, the
 /// pictures of text — when the platform runs short of memory. They are
 /// built again when next needed.
+///
+/// It starts listening with the first engine and keeps listening for the
+/// life of the app: the images outlive the widgets that used them, and
+/// memory pressure has to reach them then too.
 class _CacheWarden with WidgetsBindingObserver {
   _CacheWarden._();
 
   static final _CacheWarden _instance = _CacheWarden._();
-  static int _engines = 0;
+  static bool _listening = false;
 
   static void engineStarted() {
-    if (_engines++ == 0) WidgetsBinding.instance.addObserver(_instance);
-  }
-
-  static void engineStopped() {
-    if (--_engines == 0) WidgetsBinding.instance.removeObserver(_instance);
+    if (_listening) return;
+    _listening = true;
+    WidgetsBinding.instance.addObserver(_instance);
   }
 
   @override
