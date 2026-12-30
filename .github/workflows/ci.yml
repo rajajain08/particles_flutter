@@ -56,7 +56,8 @@ jobs:
           flutter-version: "3.27.0"
           cache: true
       - run: flutter --version
-      - run: flutter pub get
+      # The package alone: the demo app in example/ needs a newer Dart.
+      - run: flutter pub get --no-example
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings lib
 
   example:
