@@ -30,11 +30,11 @@ Nothing needs changing in code written for 3.5 (or 3.2). The "Changed" section l
 
 **Faster**
 
-Measured with the benchmark app in the repository (profile mode, Apple M4 Pro, macOS, 1280×800 at 2x, 120 Hz), UI + GPU time per frame, 3.5.0 → 3.6.0:
+Measured with the benchmark app in the repository (profile mode, Apple M4 Pro, macOS, 1280×800 at 2x, 120 Hz), UI + GPU time per frame, against the same scene drawn the way 3.5 drew it:
 
-- Connection lines are drawn as textured quads, all of them in one call, each with its own color and exact fade. A network of 1,000 dots went from 7.5 ms to 1.5 ms (GPU time from 6.7 ms to 0.6 ms). Networks whose particles differ in color, which used to cost a draw call per line, are batched too.
-- `ImageParticle`s and `TextParticle`s are batched: 32 or more in a row — any mix of images, emoji and sizes — are drawn in one call from a shared atlas. 1,000 image particles went from 5.0 ms to 0.4 ms, 300 emoji from 1.4 ms to 0.4 ms. An image joins the atlas when its outermost pixels are transparent (a sprite with a margin) and it is at most 512 px.
-- Circles, rectangles and confetti: the painter finds its runs in one pass and writes straight into the batch. 20,000 circles went from 1.9 ms to 1.5 ms.
+- Connection lines are drawn as textured quads, all of them in one call, each with its own color and exact fade. A network of 1,000 dots went from 7.8 ms to 1.3 ms (GPU time from 7.0 ms to 0.5 ms). Networks whose particles differ in color, which used to cost a draw call per line, are batched too.
+- `ImageParticle`s and `TextParticle`s are batched: 32 or more in a row — any mix of images, emoji and sizes — are drawn in one call from a shared atlas. 1,000 image particles went from 4.7 ms to 0.2 ms; emoji gain about as much. An image joins the atlas when its outermost pixels are transparent (a sprite with a margin) and it is at most 512 px.
+- Circles, rectangles and confetti: the painter finds its runs in one pass and writes straight into the batch, which takes about a fifth off 20,000 circles (now 1.2 ms).
 - With a `clipBehavior`, particles and lines wholly outside the canvas are not drawn at all.
 - A scene that is out of sight stops its clock: no simulation and no frames are scheduled until it is seen again.
 - The images every scene shares (the sprite sheet, the pictures of text) are given back when the platform reports memory pressure, and a scene's image atlas goes with the scene.

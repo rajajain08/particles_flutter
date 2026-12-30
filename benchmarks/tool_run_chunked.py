@@ -13,6 +13,14 @@ throttle, not the scenes. Three scenarios fit in that half minute.
 The app is built once (profile mode, Apple silicon only) and started with
 BENCH_IDS for each batch. A batch whose frame rate collapsed without its
 frames being slow is run again.
+
+An idle machine also clocks its processor down: frame work that takes a
+fraction of a millisecond then runs two to four times slower than it does
+on a machine somebody is using (20,000 circles: 1.8 ms of UI time idle,
+0.7 ms in use), and light scenes are slowed more than heavy ones. So the
+runner keeps a few cores busy for the length of the run, which holds the
+clock up and measures every scenario, of every package, at full speed.
+BENCH_BUSY_CORES sets how many (default 4, 0 for none).
 """
 import json
 import os
@@ -25,6 +33,7 @@ HERE = pathlib.Path(__file__).parent
 APP = HERE / "build/macos/Build/Products/Profile/particle_benchmarks.app/Contents/MacOS/particle_benchmarks"
 BATCH = 3
 ATTEMPTS = 4
+BUSY_CORES = int(os.environ.get("BENCH_BUSY_CORES", "4"))
 
 
 def build():
@@ -49,10 +58,27 @@ def starved(result, refresh):
     return result["fps"] < refresh * 0.9 and slowest < budget * 0.8
 
 
+def keep_busy(count):
+    """Starts [count] processes that do nothing but spin."""
+    return [subprocess.Popen([sys.executable, "-c", "while True: pass"]) for _ in range(count)]
+
+
 def main():
     log = pathlib.Path(sys.argv[1])
     prefixes = sys.argv[2:]
     build()
+    spinners = keep_busy(BUSY_CORES)
+    try:
+        time.sleep(3)  # let the clock come up
+        run(log, prefixes)
+    finally:
+        for spinner in spinners:
+            spinner.kill()
+        for spinner in spinners:
+            spinner.wait()
+
+
+def run(log, prefixes):
     ids = [line.split(" ", 1)[1] for line in launch({"BENCH_LIST": "1"}, 60) if line.startswith("BENCH_ID ")]
     if prefixes:
         ids = [i for i in ids if any(i.startswith(p) for p in prefixes)]

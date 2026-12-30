@@ -30,7 +30,7 @@ ParticleEffect.snow(child: MyPage())
 - **One line per effect.** Twenty-three ready-made effects on `ParticleEffect`: snow, rain, confetti, fireworks, fire, smoke, hearts, sparkles, petals, starfield, shooting stars, warp, bokeh, fireflies, bubbles, embers, network, swarm, text, shape, trail, emoji and your own images.
 - **Nothing to wire up.** `showConfetti(context)` fires over the whole screen and removes itself. `ParticleEffect.snow(child: ...)` wraps any widget. Effects draw no background and leave taps to the widgets around them.
 - **A real engine underneath.** `Particles` animates any list of particles: nine built-in shapes, color/scale/opacity over lifetime, trails, glow, gravity, wind, drag, turbulence, springs, attractors, flocking, emitters, bursts, bounces that settle, a pointer that repels, attracts or swirls, and particles that arrange themselves into text or images.
-- **Fast.** 20,000 particles in under 2 ms a frame, and 5,000 pieces of confetti in 1 ms — ten times less than the `confetti` package needs: circles, glows, rectangles and confetti are drawn in one GPU batch. [Benchmarks against nine other packages](#compared-with-other-packages) are in the repo for you to run.
+- **Fast.** 20,000 particles in 1.2 ms a frame, 5,000 pieces of confetti in 0.7 ms — a thirteenth of what the `confetti` package needs — and a network of 1,000 connected dots in 1.3 ms where other packages take over 20: circles, glows, rectangles, confetti, images, emoji and connection lines are each drawn in one GPU batch. [Benchmarks against nine other packages](#compared-with-other-packages) are in the repo for you to run.
 - **Runs everywhere Flutter does.** iOS, Android, web (WASM-ready), macOS, Windows, Linux. No dependencies besides Flutter.
 
 **Use it for** a celebration when an order goes through (confetti, fireworks) · a snowfall or Christmas theme · an animated particle background for a login or landing page · floating hearts and emoji reactions on a like button · sparkles on a reward · rain, petals or autumn leaves on a weather or seasonal screen · a headline or logo that assembles itself from particles · a sparkling cursor trail · any particle animation of your own.
@@ -739,22 +739,24 @@ class PlusParticle extends Particle {
 
 ## Performance
 
-A frame has 8.3 ms at 120 Hz and 16.7 ms at 60 Hz. This is what the engine takes of it, measured in profile mode with the [benchmark app](https://github.com/rajajain08/particles_flutter/tree/master/benchmarks) in this repository — Flutter 3.44, macOS, Apple M4 Pro, a 1280×800 window at 2x — from Flutter's own `FrameTiming`. **UI** is the Dart side (simulating the particles and recording the picture); **GPU** is rasterising it.
+A frame has 8.3 ms at 120 Hz and 16.7 ms at 60 Hz. This is what the engine takes of it, measured in profile mode with the [benchmark app](https://github.com/rajajain08/particles_flutter/tree/master/benchmarks) in this repository — Flutter 3.44, macOS, Apple M4 Pro, a 1280×800 window at 2x, the processor held at full clock speed — from Flutter's own `FrameTiming`. **UI** is the Dart side (simulating the particles and recording the picture); **GPU** is rasterising it.
 
 | Scene | Particles | UI ms | GPU ms | Frame rate |
 |---|--:|--:|--:|--:|
-| Drifting circles | 1,000 | 0.16 | 0.26 | 120 fps |
-| | 5,000 | 0.36 | 0.30 | 120 fps |
-| | 10,000 | 0.62 | 0.41 | 120 fps |
-| | 20,000 | 1.22 | 0.63 | 120 fps |
-| `ParticleEffect.snow` | 5,000 | 0.47 | 0.30 | 120 fps |
-| Color, scale and fade over lifetime | 5,000 | 0.51 | 0.31 | 120 fps |
-| Glowing particles (`glowSigma`) | 2,000 | 0.23 | 0.29 | 120 fps |
-| Confetti (spinning, flipping paper) | 2,000 | 0.31 | 0.26 | 120 fps |
-| | 5,000 | 0.62 | 0.34 | 120 fps |
-| Connected network (`connectDots`) | 300 | 0.19 | 0.80 | 120 fps |
-| | 1,000 | 0.76 | 6.72 | 120 fps |
-| `ParticleEffect.fire` | 456 | 0.23 | 0.50 | 120 fps |
+| Drifting circles | 1,000 | 0.06 | 0.12 | 120 fps |
+| | 5,000 | 0.20 | 0.19 | 120 fps |
+| | 10,000 | 0.38 | 0.29 | 120 fps |
+| | 20,000 | 0.74 | 0.47 | 120 fps |
+| `ParticleEffect.snow` | 5,000 | 0.29 | 0.20 | 120 fps |
+| Color, scale and fade over lifetime | 5,000 | 0.38 | 0.19 | 120 fps |
+| Glowing particles (`glowSigma`) | 2,000 | 0.14 | 0.19 | 120 fps |
+| Confetti (spinning, flipping paper) | 2,000 | 0.21 | 0.15 | 120 fps |
+| | 5,000 | 0.48 | 0.20 | 120 fps |
+| Connected network (`connectDots`) | 300 | 0.11 | 0.17 | 120 fps |
+| | 1,000 | 0.80 | 0.47 | 120 fps |
+| Image particles (three images mixed) | 1,000 | 0.09 | 0.14 | 120 fps |
+| `ParticleEffect.emoji` | 300 | 0.05 | 0.13 | 120 fps |
+| `ParticleEffect.fire` | 456 | 0.14 | 0.40 | 120 fps |
 
 ### Compared with other packages
 
@@ -762,30 +764,31 @@ The same scenes built with other particle packages from pub.dev, in the same run
 
 | Package | 20,000 circles | 5,000 snowflakes | 5,000 confetti | 1,000-dot network |
 |---|--:|--:|--:|--:|
-| **particles_flutter** 3.6.0 | **1.9** | 0.8 | 1.0 | **7.5** |
-| flutter_floating_particles 2.0.0 | 3.3 | 1.0 | **0.9** | 27.0 (38 fps) |
-| particle_field 1.0.0 | 3.0 | | | |
-| simple_snowfall 2.0.0 | | **0.5** | | |
-| atmospheric_particles 1.1.1 | 4.6 | 1.4 | | |
-| particles_network 1.9.6 | 4.9 | | | 24.8 (41 fps) |
-| snowfall_or_anythings 0.0.9 | | 4.1 | | |
-| flutter_confetti 0.9.2 | | | 8.3 | |
-| confetti 0.8.0 | | | 10.2 | |
-| animated_background 2.0.0 | 13.1 (114 fps) | | | |
+| **particles_flutter** 3.6.0 | **1.2** | 0.5 | **0.7** | **1.3** |
+| flutter_floating_particles 2.0.0 | 3.0 | 0.8 | **0.7** | 26.5 (40 fps) |
+| particle_field 1.0.0 | 2.8 | | | |
+| simple_snowfall 2.0.0 | | **0.4** | | |
+| atmospheric_particles 1.1.1 | 4.4 | 1.2 | | |
+| particles_network 1.9.6 | 4.7 | | | 24.0 (43 fps) |
+| snowfall_or_anythings 0.0.9 | | 3.9 | | |
+| flutter_confetti 0.9.2 | | | 7.6 | |
+| confetti 0.8.0 | | | 9.3 | |
+| animated_background 2.0.0 | 13.5 (109 fps) | | | |
 
 Read it with these in mind:
 
 - A blank means the package is not made for that scene. Each package is set up the way its README recommends, and the number of particles on screen is checked by a test.
 - The packages do not draw exactly the same thing. `flutter_floating_particles` confetti is squares that spin but do not flip; `simple_snowfall` flakes fall with a sway, where `ParticleEffect.snow` swirls every flake through a turbulence field; `particle_field` is a renderer, so the movement loop is the benchmark's own; `confetti` has no particle count, so the benchmark holds it by pausing and resuming emission.
 - `particles_network` is measured at 1.9.6: its newer 1.9.7 needs Flutter 3.50 and says it draws lines much faster.
-- Numbers depend on the machine and the Flutter version. Every setup, caveat and result is in [`benchmarks/`](https://github.com/rajajain08/particles_flutter/tree/master/benchmarks) ([all results](https://github.com/rajajain08/particles_flutter/blob/master/benchmarks/RESULTS.md)); run it yourself with `cd benchmarks && ./tool_run.sh` (macOS).
+- Numbers depend on the machine, its state and the Flutter version: an idle computer clocks its processor down and measures everything two to four times slower, so the run keeps the clock up for every package alike. Every setup, caveat and result is in [`benchmarks/`](https://github.com/rajajain08/particles_flutter/tree/master/benchmarks) ([all results](https://github.com/rajajain08/particles_flutter/blob/master/benchmarks/RESULTS.md)); run it yourself with `cd benchmarks && ./tool_run.sh` (macOS).
 
 ### Why it is fast
 
-- **One draw call for thousands of particles.** A run of 32 or more plain circles (with or without a glow), rectangles and confetti pieces is stamped from a pre-rendered sprite sheet in a single call. With batching switched off (`batched: false`) the same 20,000 circles take 4.0 ms + 11.0 ms and drop to 90 fps, 2,000 glowing particles take 0.9 ms + 5.4 ms, and 5,000 pieces of confetti 2.2 ms + 2.5 ms.
+- **One draw call for thousands of particles.** A run of 32 or more plain circles (with or without a glow), rectangles and confetti pieces is stamped from a pre-rendered sprite sheet in a single call; images and emoji go the same way from an atlas, and connection lines as one batch of quads. With batching switched off (`batched: false`), on the same machine in the same hour, the 20,000 circles take 3.8 ms + 10.9 ms instead of 0.7 ms + 0.5 ms and drop to 91 fps; 2,000 glowing particles take 5.8 ms instead of 0.3 ms, 5,000 pieces of confetti 4.3 ms instead of 0.7 ms, 1,000 image particles 4.7 ms instead of 0.2 ms, and the lines of the 1,000-dot network 7.8 ms instead of 1.3 ms.
 - **No per-frame widget work.** The engine never rebuilds a widget per frame; it repaints inside its own `RepaintBoundary`, so the rest of your screen is not repainted either.
-- **Nothing allocated per particle per frame** on the drawing side: shared paints, pooled burst particles, reused buffers. Connection lines are found with a spatial grid and drawn in a handful of batched calls.
-- **It stops when it is not seen**: when its route is covered, when `TickerMode` is off, and while `paused`.
+- **Nothing allocated per particle per frame** on the drawing side: shared paints, pooled burst particles, reused buffers. Connection lines are found with a spatial grid.
+- **Nothing drawn that cannot be seen.** With a `clipBehavior`, particles and lines wholly outside the canvas are skipped.
+- **It stops when it is not seen**: when its route is covered, when `TickerMode` is off, while `paused`, and when the widget itself is scrolled away, offstage or fully transparent. It then schedules no frames at all.
 
 ### Getting the most out of it
 

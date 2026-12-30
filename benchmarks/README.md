@@ -50,6 +50,8 @@ The window has to stay visible while it runs: macOS stops producing frames for a
 
 With the screen locked, macOS slows a window down to a few frames per second about half a minute after it opens — and makes each of those frames slow, so the retry does not notice. `tool_run_chunked.py` is for that case (an unattended machine): it builds the app once and launches it again for every three scenarios, which fit in the half minute, and repeats a batch whose frame rate collapsed.
 
+An idle machine also clocks its processor down, and a frame's worth of work then takes two to four times as long as on a machine somebody is using — light scenes more than heavy ones, which bends every comparison (20,000 circles: 1.8 ms of UI time on an idle Mac, 0.7 ms on a busy one; same build, minutes apart). The chunked runner therefore keeps four cores spinning for the length of the run, so that every scenario of every package is measured at full clock speed. `BENCH_BUSY_CORES=0` switches that off. The published results are taken this way.
+
 To publish a run: `BENCH_LOG=results/raw.log ./tool_run.sh` (or the chunked runner, which writes the same log), then `python3 tool_report.py results/raw.log <name> "<machine>"` writes `results/<name>.json` and `RESULTS.md`.
 
 On another platform: `flutter run --profile -d <device>`. Results are printed as `BENCH_RESULT {json}` lines.
