@@ -720,7 +720,7 @@ Both return a `ParticleOverlayHandle`: `dismiss({fade})` ends the effect early, 
 
 ### Custom shapes
 
-Subclass `Particle` and draw around the origin — the canvas is already moved to the particle's position, rotated and scaled. Override `extent` (the width and height of what you draw) if the shape should bounce off the edges on its side; without it, it bounces on its middle.
+Subclass `Particle` and draw around the origin — the canvas is already moved to the particle's position, rotated and scaled. Override `bodySize` (the width and height of what you draw) if the shape should bounce off the edges on its side; without it, it bounces on its middle.
 
 ```dart
 class PlusParticle extends Particle {

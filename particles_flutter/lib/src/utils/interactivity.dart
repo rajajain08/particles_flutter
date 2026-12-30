@@ -293,6 +293,7 @@ class _InteractivityState extends State<ParticleInteraction>
   }
 
   void _onHover(Offset pointer) {
+    if (!mounted) return;
     final particles = _particles;
     final radius = widget.hoverRadius;
     for (int i = 0; i < particles.length; i++) {
@@ -307,18 +308,20 @@ class _InteractivityState extends State<ParticleInteraction>
   void _press(PointerDownEvent event) {
     // One at a time: a second finger does not take the particles from the
     // first.
-    if (_pressed != null) return;
+    if (!mounted || _pressed != null) return;
     _pressed = event.pointer;
     _enginePointer?.moveTo(event.localPosition, pressed: true);
   }
 
   void _drag(PointerMoveEvent event) {
-    if (event.pointer != _pressed) return;
+    // (A finger that went down before this left the tree still reports
+    // here when it moves or lifts.)
+    if (!mounted || event.pointer != _pressed) return;
     _enginePointer?.moveTo(event.localPosition, pressed: true);
   }
 
   void _lift(PointerEvent event) {
-    if (event.pointer != _pressed) return;
+    if (!mounted || event.pointer != _pressed) return;
     _pressed = null;
     // A mouse whose button is let go is still there, hovering — unless it
     // was dragged off the canvas first.
@@ -333,11 +336,13 @@ class _InteractivityState extends State<ParticleInteraction>
   }
 
   void _hoverAt(Offset position) {
+    if (!mounted) return;
     _cursorInside = true;
     if (_pressed == null) _enginePointer?.moveTo(position, pressed: false);
   }
 
   void _leave() {
+    if (!mounted) return;
     _cursorInside = false;
     // A drag that started here goes on outside, until the button is let go.
     if (_pressed == null) _enginePointer?.release();
@@ -361,6 +366,7 @@ class _InteractivityState extends State<ParticleInteraction>
       c.dispose();
     }
     _activeControllers.clear();
+    _pressed = null;
     _pointer?.release();
     super.dispose();
   }

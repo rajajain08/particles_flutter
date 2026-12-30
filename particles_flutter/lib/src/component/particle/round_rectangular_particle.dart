@@ -48,7 +48,7 @@ class RoundRectangularParticle extends Particle {
   final double width;
 
   @override
-  late final Size extent = Size(width, height);
+  late final Size bodySize = Size(width, height);
 
   /// Radius of every corner in logical pixels.
   final double cornerRadius;

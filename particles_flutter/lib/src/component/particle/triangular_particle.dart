@@ -48,7 +48,7 @@ class TriangularParticle extends Particle {
   final double width;
 
   @override
-  late final Size extent = Size(width, height);
+  late final Size bodySize = Size(width, height);
 
   Path? _path;
 

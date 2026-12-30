@@ -1,6 +1,8 @@
 // A scene with an emitter shows the released front of the list it was given,
 // so the list can be edited while the scene runs: entries replaced, added
 // and removed.
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:particles_flutter/particles_flutter.dart';
@@ -824,6 +826,80 @@ void main() {
           .emit(particles, render);
       expect(render, orderedEquals(particles));
       expect(render.every((p) => p.position == const Offset(7, 9)), isTrue);
+    });
+  });
+
+  group('edits that move particles about', () {
+    Future<List<Particle>> released(WidgetTester tester, int count) async {
+      final particles = _drops(count);
+      await tester.pumpWidget(_scene(particles, key: UniqueKey()));
+      await tester.pump();
+      while (_shown(tester).length < count) {
+        await tester.pump(_frame);
+      }
+      return particles;
+    }
+
+    testWidgets('a reordered list keeps every particle on the canvas',
+        (tester) async {
+      for (final edit in <void Function(List<Particle>)>[
+        // Swap-remove: the last one into the hole.
+        (list) {
+          list[2] = list.last;
+          list.removeLast();
+        },
+        (list) {
+          final first = list[1];
+          list[1] = list[9];
+          list[9] = first;
+        },
+        (list) => list.sort((a, b) => b.hashCode.compareTo(a.hashCode)),
+        (list) => list.insert(0, list.removeLast()),
+        (list) => list.shuffle(Random(3)),
+      ]) {
+        final particles = await released(tester, 10);
+        final places = {for (final p in particles) p: p.position};
+        edit(particles);
+        await tester.pump(_frame);
+        final shown = _shown(tester);
+        expect(shown, hasLength(particles.length));
+        expect(shown, orderedEquals(particles));
+        // Nothing went back through the emitter.
+        for (final p in particles) {
+          expect((p.position - places[p]!).distance, lessThan(5));
+        }
+      }
+    });
+
+    testWidgets('one taken off the end and another put on waits its turn',
+        (tester) async {
+      final particles = await released(tester, 10);
+      final fresh = _drop();
+      particles
+        ..removeLast()
+        ..add(fresh);
+      await tester.pump(_frame);
+      // Out of the emitter, like anything else that is added: never at the
+      // corner of the canvas where an unplaced particle would be.
+      await _frames(tester, 12);
+      expect(_shown(tester), contains(fresh));
+      expect(fresh.position.dx, _spout.dx);
+      expect(fresh.position.dy, greaterThanOrEqualTo(_spout.dy));
+    });
+
+    testWidgets('a list emptied and filled again starts at the emitter',
+        (tester) async {
+      final particles = await released(tester, 5);
+      final fresh = [for (var i = 0; i < 5; i++) _drop()];
+      particles
+        ..clear()
+        ..addAll(fresh);
+      await _frames(tester, 30);
+      expect(_shown(tester), orderedEquals(fresh));
+      for (final p in fresh) {
+        expect(p.position.dx, _spout.dx, reason: 'not at the corner');
+        expect(p.position.dy, greaterThanOrEqualTo(_spout.dy));
+      }
     });
   });
 }

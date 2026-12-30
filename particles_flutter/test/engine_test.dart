@@ -436,7 +436,7 @@ void main() {
         const Size(10, 10),
         const Size(15, 4),
         const Size(5, 5),
-        particles[3].extent / 2,
+        particles[3].bodySize / 2,
         const Size(10, 10),
       ];
       expect(halves[3].width, inInclusiveRange(10, 12.1));
@@ -488,7 +488,7 @@ void main() {
       await tester.pump();
       p.position = const Offset(95, 50);
       await tester.pump(const Duration(milliseconds: 100));
-      expect(p.extent, Size.zero);
+      expect(p.bodySize, Size.zero);
       expect(p.position.dx, 100);
       expect(p.currentVelocity.dx, -100);
     });
@@ -734,7 +734,7 @@ void main() {
   });
 }
 
-/// A custom shape that does not override [Particle.extent].
+/// A custom shape that does not override [Particle.bodySize].
 class _Sizeless extends Particle {
   _Sizeless()
       : super(color: const Color(0xFFFFFFFF), velocity: const Offset(100, 0));

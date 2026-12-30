@@ -171,8 +171,8 @@ class ParticlePhysics {
 
   /// How quickly a [spring] stops swinging. `1` (the default) is critical
   /// damping: the particle arrives at its target without overshooting.
-  /// Lower values wobble around it first, `0` never settles, higher values
-  /// creep in.
+  /// Lower values wobble around it first, `0` keeps swinging, higher
+  /// values creep in.
   final double springDamping;
 
   /// Returns [velocity] after [deltaTime] seconds of gravity.
@@ -202,6 +202,51 @@ class ParticlePhysics {
     return Offset(velocity.dx * scale, velocity.dy * scale);
   }
 
+  /// Returns [velocity] after [deltaTime] seconds of the [spring] pulling
+  /// a particle at [position] toward [target], [maxSpeed] applied.
+  ///
+  /// The engine calls it after [integrate] for every particle that has a
+  /// `Particle.target`, while [spring] is above zero.
+  Offset applySpring(
+    Offset velocity,
+    Offset position,
+    Offset target,
+    double deltaTime,
+  ) {
+    final stiffness = spring;
+    if (!(stiffness > 0) || !(deltaTime > 0)) return velocity;
+    final kick = stiffness * deltaTime;
+    double vx = velocity.dx + kick * (target.dx - position.dx);
+    double vy = velocity.dy + kick * (target.dy - position.dy);
+    final damping = 2 * sqrt(stiffness) * springDamping;
+    if (springDamping >= 1 || kick * deltaTime > 1) {
+      // A spring that is meant to arrive without swinging — or any spring
+      // on a frame too long for its stiffness — is stepped implicitly: it
+      // settles, whatever the frame time, instead of exploding.
+      final denominator = 1 + damping * deltaTime + kick * deltaTime;
+      vx /= denominator;
+      vy /= denominator;
+    } else {
+      // One that is meant to swing keeps its swing: the pull is applied
+      // as it is (the engine has already moved the particle, which makes
+      // this a step that neither gains nor loses energy over time) and
+      // the damping takes exactly its share, at any frame rate.
+      final keep = damping == 0 ? 1.0 : exp(-damping * deltaTime);
+      vx *= keep;
+      vy *= keep;
+    }
+    final cap = maxSpeed;
+    if (cap != null) {
+      final speedSquared = vx * vx + vy * vy;
+      if (speedSquared > cap * cap) {
+        final scale = cap / sqrt(speedSquared);
+        vx *= scale;
+        vy *= scale;
+      }
+    }
+    return Offset(vx, vy);
+  }
+
   // One period of a sine in 4096 steps (a step is under a tenth of a
   // degree).
   static const int _waveSize = 4096;
@@ -224,15 +269,16 @@ class ParticlePhysics {
   ///
   /// [time] is the engine clock in seconds; it animates the [turbulence]
   /// field. [cruiseVelocity] is the velocity [steering] pulls back toward —
-  /// the engine passes the particle's initial `velocity`. [target] is the
-  /// point [spring] pulls toward — the engine passes `Particle.target`.
+  /// the engine passes the particle's initial `velocity`.
+  ///
+  /// The [spring] is not part of this: the engine applies it afterwards,
+  /// with [applySpring], to the particles that have a target.
   Offset integrate(
     Offset velocity,
     Offset position,
     double deltaTime, {
     double time = 0,
     Offset cruiseVelocity = Offset.zero,
-    Offset? target,
   }) {
     // A subclass may have overridden the individual force methods; route
     // gravity, attractors and the speed cap through them in that case.
@@ -290,16 +336,6 @@ class ParticlePhysics {
       final damping = 1 / (1 + drag * deltaTime);
       vx *= damping;
       vy *= damping;
-    }
-
-    if (spring > 0 && target != null) {
-      // A damped spring, stepped implicitly so that even a stiff one on a
-      // long frame settles instead of exploding.
-      final damping = 2 * sqrt(spring) * springDamping;
-      final denominator =
-          1 + damping * deltaTime + spring * deltaTime * deltaTime;
-      vx = (vx + spring * (target.dx - position.dx) * deltaTime) / denominator;
-      vy = (vy + spring * (target.dy - position.dy) * deltaTime) / denominator;
     }
 
     if (steering > 0) {

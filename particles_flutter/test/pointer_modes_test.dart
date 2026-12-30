@@ -990,4 +990,63 @@ void main() {
       );
     });
   });
+
+  group('a finger that outlives the interaction', () {
+    Widget scene({ParticleInteraction? interaction, Key? key}) =>
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Particles(
+            key: key,
+            particles: [
+              CircularParticle(
+                radius: 2,
+                color: Colors.white,
+                velocity: const Offset(20, 0),
+              ),
+            ],
+            interaction: interaction,
+          ),
+        );
+    const attract = ParticleInteraction(
+      mode: PointerMode.attract,
+      connectPointer: true,
+    );
+
+    testWidgets('lifts without an error after the scene has gone',
+        (tester) async {
+      await tester.pumpWidget(scene(interaction: attract));
+      final finger = await tester.startGesture(const Offset(200, 150));
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pumpWidget(const SizedBox());
+      await finger.moveBy(const Offset(10, 10));
+      await finger.up();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('lifts without an error after the interaction was removed',
+        (tester) async {
+      await tester.pumpWidget(scene(interaction: attract));
+      final finger = await tester.startGesture(const Offset(200, 150));
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pumpWidget(scene());
+      await finger.moveBy(const Offset(10, 10));
+      await finger.up();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('lifts without an error after the scene was re-keyed',
+        (tester) async {
+      await tester
+          .pumpWidget(scene(interaction: attract, key: const ValueKey(1)));
+      final finger = await tester.startGesture(const Offset(200, 150));
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester
+          .pumpWidget(scene(interaction: attract, key: const ValueKey(2)));
+      await finger.moveBy(const Offset(10, 10));
+      await finger.up();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

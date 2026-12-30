@@ -131,7 +131,7 @@ abstract class Particle {
   /// found it with one. What tells a particle that has just been put into
   /// a running list from the ones that were there.
   @internal
-  bool placed = false;
+  bool hasBeenPlaced = false;
 
   /// Base color of the particle.
   ///
@@ -156,10 +156,10 @@ abstract class Particle {
   /// knows where the side is (rotation is not taken into account). The
   /// built-in shapes report their size. Override it in a shape of your own
   /// that should bounce on its edge; without it, it bounces on its middle.
-  Size get extent => Size.zero;
+  Size get bodySize => Size.zero;
 
   /// The size of the smallest box centered on the origin that holds
-  /// [path]: the [extent] of a shape drawn from a path.
+  /// [path]: the [bodySize] of a shape drawn from a path.
   @internal
   static Size sizeAround(Path path) {
     final box = path.getBounds();

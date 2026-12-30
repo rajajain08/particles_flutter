@@ -330,6 +330,57 @@ void main() {
       expect(await pushedBy(300), greaterThan(60));
     });
 
+    testWidgets('balls of any size come to rest, not only round numbers',
+        (tester) async {
+      // Sizes whose floor (height - radius) is not what a rounded sum of
+      // the same numbers gives: a ball that is parked a hair above the
+      // floor would never be seen as lying on it.
+      for (final radius in [2.4, 3.4, 5.9, 1.1, 7.3, 9.7]) {
+        final ball = CircularParticle(
+          radius: radius,
+          color: Colors.white,
+          velocity: const Offset(30, 0),
+          rotationSpeed: 3,
+          startPosition: const Offset(50, 50),
+        );
+        await tester
+            .pumpWidget(_box([ball], restitution: 0.5, key: UniqueKey()));
+        expect(await _untilRest(tester, ball, limit: 30), isNotNull,
+            reason: 'radius $radius');
+        expect(ball.position.dy, _height - radius);
+        final lying = ball.rotation;
+        await _run(tester, 1);
+        expect(ball.currentVelocity, Offset.zero);
+        expect(ball.rotation, lying, reason: 'what lies still stops turning');
+      }
+    });
+
+    testWidgets('a particle whose side grows into a wall is not turned round',
+        (tester) async {
+      // Moving away from the left wall, slowly, while it grows fast: its
+      // side passes the wall although it is leaving it.
+      final dart = TriangularParticle(
+        width: 40,
+        height: 40,
+        color: Colors.white,
+        velocity: const Offset(10, 0),
+        alignToVelocity: true,
+        startPosition: const Offset(22, 150),
+        lifetime: 100,
+        endScale: 100,
+      );
+      await tester.pumpWidget(_box([dart], physics: null));
+      await tester.pump();
+      dart.age = 0;
+      var turns = 0;
+      for (var i = 0; i < 120; i++) {
+        await tester.pump(const Duration(microseconds: 16667));
+        if (dart.currentVelocity.dx < 0) turns++;
+      }
+      expect(turns, 0);
+      expect(dart.currentVelocity, const Offset(10, 0));
+    });
+
     testWidgets('restitution 0 lands without a bounce', (tester) async {
       final ball =
           _ball(at: const Offset(200, 50), velocity: const Offset(60, 0));

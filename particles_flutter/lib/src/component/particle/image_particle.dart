@@ -140,7 +140,7 @@ class ImageParticle extends Particle {
   final double width;
 
   @override
-  late final Size extent = Size(width, height);
+  late final Size bodySize = Size(width, height);
 
   /// How the image is sampled when it is scaled or rotated. The default,
   /// [FilterQuality.low], smooths it; use [FilterQuality.none] to keep pixel

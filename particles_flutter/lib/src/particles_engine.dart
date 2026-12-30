@@ -430,6 +430,7 @@ class _ReleasedParticles extends ListBase<Particle> {
     final live = head;
     if (index < live) {
       _source[index] = value;
+      _releasedBy[value] = _tag;
       if (index == live - 1) _newest = value;
     } else {
       _extras[index - live] = value;
@@ -503,59 +504,39 @@ class _ReleasedParticles extends ListBase<Particle> {
 
   /// Where the boundary is now that the newest released particle is no
   /// longer in its slot.
+  ///
+  /// What the emitter has released carries this window's tag, wherever an
+  /// edit has moved it: the boundary is one past the last of those.
+  /// Untagged particles in front of it were put in the place of released
+  /// ones, and are on the canvas with them; whatever follows is waiting.
   int _locate(int count, int len) {
     final source = _source;
+    final tag = _tag;
     final next = _next;
-    // Its slot was given another particle and nothing moved.
+    int boundary;
     if (next != null && count < len && identical(source[count], next)) {
-      return count;
+      // The first waiting particle has not moved: the slot in front of it
+      // was given another particle, which is on the canvas in its place.
+      boundary = count;
+    } else {
+      boundary = len;
+      while (
+          boundary > 0 && !identical(_releasedBy[source[boundary - 1]], tag)) {
+        boundary--;
+      }
+      if (boundary == 0 && len >= _knownLength) {
+        // Not one released particle is left, and the list is no shorter:
+        // every entry was given a new particle (state kept in immutable
+        // particles, replaced each time it changes). As many as before
+        // are on the canvas.
+        boundary = count < len ? count : len;
+      }
     }
-    // Entries in front of it were removed or inserted: it moved, and the
-    // boundary with it.
-    final newest = _newest;
-    if (newest != null) {
-      final at = _indexOf(newest, count - 1);
-      if (at >= 0) return at + 1;
-    }
-    // It is gone. The first waiting particle marks the boundary if that
-    // one is still here.
-    if (next != null) {
-      final at = _indexOf(next, count);
-      if (at >= 0) return at;
-    }
-    var boundary = count < len ? count : len;
-    // Nothing was waiting, or the list is no shorter than it was: the
-    // particles now in the released slots were put there in place of the
-    // old ones.
-    if (next == null || len >= _knownLength) return boundary;
-    // Both sides of the boundary were removed at once (a range, say).
-    // What the emitter released carries its tag; whatever follows the
-    // last of those is still waiting.
-    while (
-        boundary > 0 && !identical(_releasedBy[source[boundary - 1]], _tag)) {
-      boundary--;
+    for (var index = 0; index < boundary; index++) {
+      final particle = source[index];
+      if (!identical(_releasedBy[particle], tag)) _releasedBy[particle] = tag;
     }
     return boundary;
-  }
-
-  /// The index of [particle] in the caller's list, searching outward from
-  /// [near] (an edit usually moves things by a slot or two), or -1.
-  int _indexOf(Particle particle, int near) {
-    final source = _source;
-    final len = source.length;
-    var low = near < len ? near : len - 1;
-    var high = low + 1;
-    while (low >= 0 || high < len) {
-      if (low >= 0) {
-        if (identical(source[low], particle)) return low;
-        low--;
-      }
-      if (high < len) {
-        if (identical(source[high], particle)) return high;
-        high++;
-      }
-    }
-    return -1;
   }
 }
 
@@ -772,7 +753,7 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
       // The same particles may have run in another engine before (a
       // re-keyed widget); their old trail does not belong here.
       p.clearTrail();
-      p.placed = true;
+      p.hasBeenPlaced = true;
       if (emitter != null) continue;
       if (!p.hasExplicitStartPosition) {
         p.updatePosition = _randomPlace(p, width, height);
@@ -840,7 +821,9 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
       for (int cluster = 0;
           cluster < clusterSize && released.hasWaiting;
           cluster++) {
-        released.release().updatePosition = emitter.spawnPosition(_size, _rng);
+        released.release()
+          ..hasBeenPlaced = true
+          ..updatePosition = emitter.spawnPosition(_size, _rng);
       }
       // No delay: release everything at once.
       if (delay > 0) _emitCountdown += delay;
@@ -929,14 +912,16 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
       // every time round: a callback may have edited the list.)
       if (window != null && index >= window.head) break;
       final p = list[index];
-      if (!p.placed) {
+      if (!p.hasBeenPlaced) {
         // New to the scene — added to the list, or put in the place of
         // another — and not yet given somewhere to be.
-        p.placed = true;
-        if (emitter == null &&
-            !p.hasExplicitStartPosition &&
-            p.position == Offset.zero) {
-          p.position = _randomPlace(p, width, height);
+        p.hasBeenPlaced = true;
+        if (!p.hasExplicitStartPosition && p.position == Offset.zero) {
+          // Without an emitter it is scattered like the rest; with one it
+          // comes out of the emitter.
+          p.position = emitter == null
+              ? _randomPlace(p, width, height)
+              : emitter.spawnPosition(_size, _rng);
         }
       }
       // How far the edges are moved in for this particle when it bounces.
@@ -983,20 +968,19 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
       } else if (boundType == BoundType.Bounce) {
         // It turns around where its side meets the edge, not its middle:
         // the edges are moved in by half its size, for it alone.
-        final extent = p.extent;
+        final body = p.bodySize;
         final scale = p.currentScale;
-        insetX = extent.width * scale * 0.5;
-        insetY = extent.height * scale * 0.5;
+        insetX = body.width * scale * 0.5;
+        insetY = body.height * scale * 0.5;
         if (insetX > width * 0.5) insetX = width * 0.5;
         if (insetY > height * 0.5) insetY = height * 0.5;
-        final x = dx - insetX, y = dy - insetY;
-        final maxX = width - 2 * insetX, maxY = height - 2 * insetY;
-        final inside = lossy
-            ? _bounceWithLoss(x, y, maxX, maxY, p, widget.restitution)
-            : checkForBounce(x, y, maxX, maxY, p);
-        p.updatePosition = insetX == 0 && insetY == 0
-            ? inside
-            : Offset(inside.dx + insetX, inside.dy + insetY);
+        final maxX = width - insetX, maxY = height - insetY;
+        p.updatePosition =
+            dx >= insetX && dx <= maxX && dy >= insetY && dy <= maxY
+                // Nowhere near an edge: the usual case.
+                ? Offset(dx, dy)
+                : _bounce(
+                    dx, dy, insetX, insetY, maxX, maxY, p, widget.restitution);
       } else if (outOfBound(dx, dy, width, height)) {
         if (!recycles) {
           p.updatePosition = Offset(dx, dy);
@@ -1017,14 +1001,18 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
 
       if (physics != null) {
         final rebound = p.currentVelocity;
-        p.updateVelocity = physics.integrate(
+        var pushed = physics.integrate(
           rebound,
           p.position,
           deltaTime,
           time: _time,
           cruiseVelocity: p.velocity,
-          target: p.target,
         );
+        final target = p.target;
+        if (target != null && physics.spring > 0) {
+          pushed = physics.applySpring(pushed, p.position, target, deltaTime);
+        }
+        p.updateVelocity = pushed;
         if (lossy) {
           _restOnEdge(p, rebound, insetX, insetY, width - insetX,
               height - insetY, widget.restitution);
@@ -1123,10 +1111,11 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
     if (widget.boundType != BoundType.Bounce) {
       return Offset(x * width, y * height);
     }
-    final extent = p.extent;
-    final scale = p.currentScale;
-    double insetX = extent.width * scale * 0.5;
-    double insetY = extent.height * scale * 0.5;
+    final body = p.bodySize;
+    // The size it has at the start of a life, which is when it is placed.
+    final scale = p.startScale;
+    double insetX = body.width * scale * 0.5;
+    double insetY = body.height * scale * 0.5;
     if (insetX > width * 0.5) insetX = width * 0.5;
     if (insetY > height * 0.5) insetY = height * 0.5;
     return Offset(
@@ -1163,15 +1152,20 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
   static double _rubbed(double speed, double loss) =>
       speed > loss ? speed - loss : (speed < -loss ? speed + loss : 0);
 
-  /// [checkForBounce] for edges that return only [keep] of the speed a
-  /// particle hits them with.
+  /// Brings a particle that has crossed an edge of the box [minX]..[maxX]
+  /// by [minY]..[maxY] back onto that edge and turns it around, returning
+  /// [keep] of the speed it hit the edge with (`1`: all of it).
   ///
-  /// Friction takes speed along the edge in proportion to how hard the
-  /// particle hit it, which is what makes the loss the same however many
-  /// frames a landing is spread over.
-  static Offset _bounceWithLoss(
+  /// Only a particle on its way into an edge bounces off it; one that is
+  /// outside but already heading back — after a resize, or because it grew
+  /// — is just brought in. Friction takes speed along the edge in
+  /// proportion to how hard the particle hit it, which is what makes the
+  /// loss the same however many frames a landing is spread over.
+  static Offset _bounce(
     double x,
     double y,
+    double minX,
+    double minY,
     double maxX,
     double maxY,
     Particle p,
@@ -1180,35 +1174,35 @@ class _ParticlesState extends State<Particles> with TickerProviderStateMixin {
     final grip = _edgeGrip(keep);
     final velocity = p.currentVelocity;
     double vx = velocity.dx, vy = velocity.dy;
-    // Only a particle on its way into an edge bounces off it; one that is
-    // outside but already heading back is just brought in.
     if (x > maxX) {
       x = maxX;
       if (vx > 0) {
-        vy = _rubbed(vy, grip * vx * (1 + keep));
+        if (grip != 0) vy = _rubbed(vy, grip * vx * (1 + keep));
         vx = -vx * keep;
       }
-    } else if (x < 0) {
-      x = 0;
+    } else if (x < minX) {
+      x = minX;
       if (vx < 0) {
-        vy = _rubbed(vy, grip * -vx * (1 + keep));
+        if (grip != 0) vy = _rubbed(vy, grip * -vx * (1 + keep));
         vx = -vx * keep;
       }
     }
     if (y > maxY) {
       y = maxY;
       if (vy > 0) {
-        vx = _rubbed(vx, grip * vy * (1 + keep));
+        if (grip != 0) vx = _rubbed(vx, grip * vy * (1 + keep));
         vy = -vy * keep;
       }
-    } else if (y < 0) {
-      y = 0;
+    } else if (y < minY) {
+      y = minY;
       if (vy < 0) {
-        vx = _rubbed(vx, grip * -vy * (1 + keep));
+        if (grip != 0) vx = _rubbed(vx, grip * -vy * (1 + keep));
         vy = -vy * keep;
       }
     }
-    p.currentVelocity = Offset(vx, vy);
+    if (vx != velocity.dx || vy != velocity.dy) {
+      p.currentVelocity = Offset(vx, vy);
+    }
     return Offset(x, y);
   }
 

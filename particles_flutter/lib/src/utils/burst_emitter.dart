@@ -641,14 +641,18 @@ class BurstEmitter {
       );
 
       if (forces != null) {
-        p.updateVelocity = forces.integrate(
+        var pushed = forces.integrate(
           velocity,
           p.position,
           deltaTime,
           time: _time,
           cruiseVelocity: p.velocity,
-          target: p.target,
         );
+        final target = p.target;
+        if (target != null && forces.spring > 0) {
+          pushed = forces.applySpring(pushed, p.position, target, deltaTime);
+        }
+        p.updateVelocity = pushed;
       }
 
       if (p.alignToVelocity) {

@@ -50,7 +50,7 @@ class PathParticle extends Particle {
   final Path path;
 
   @override
-  late final Size extent = Particle.sizeAround(path);
+  late final Size bodySize = Particle.sizeAround(path);
 
   /// Outline width. `0` (the default) fills the path; anything larger
   /// strokes its outline instead.

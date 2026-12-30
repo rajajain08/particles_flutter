@@ -118,12 +118,108 @@ void main() {
       var position = const Offset(0, 0), velocity = Offset.zero;
       const target = Offset(100, 0);
       for (var i = 0; i < 200; i++) {
-        velocity = physics.integrate(velocity, position, 0.1, target: target);
+        velocity = physics.applySpring(velocity, position, target, 0.1);
         position += velocity * 0.1;
         expect(position.dx.isFinite, isTrue);
         expect(position.dx, inInclusiveRange(-1, 101));
       }
       expect(position.dx, closeTo(100, 0.5));
+    });
+
+    test('a stiff, undamped spring on a long frame does not explode', () {
+      const physics =
+          ParticlePhysics(gravityScale: 0, spring: 5000, springDamping: 0);
+      var position = const Offset(0, 0), velocity = Offset.zero;
+      const target = Offset(100, 0);
+      for (var i = 0; i < 400; i++) {
+        position += velocity * 0.1;
+        velocity = physics.applySpring(velocity, position, target, 0.1);
+        expect(position.dx.isFinite, isTrue);
+        expect(position.dx, inInclusiveRange(-1, 201));
+      }
+    });
+
+    /// How far from its target a particle released 100 px away swings,
+    /// second by second, at [fps].
+    List<double> swing(double damping, int fps, {int seconds = 4}) {
+      final physics =
+          ParticlePhysics(gravityScale: 0, spring: 40, springDamping: damping);
+      final dt = 1 / fps;
+      var position = const Offset(100, 0), velocity = Offset.zero;
+      final peaks = <double>[];
+      for (var second = 0; second < seconds; second++) {
+        var peak = 0.0;
+        for (var frame = 0; frame < fps; frame++) {
+          // As the engine does it: move, then apply the forces.
+          position += velocity * dt;
+          velocity = physics.applySpring(velocity, position, Offset.zero, dt);
+          peak = max(peak, position.dx.abs());
+        }
+        peaks.add(peak);
+      }
+      return peaks;
+    }
+
+    test('an undamped spring keeps swinging, at any frame rate', () {
+      for (final fps in [30, 60, 120]) {
+        for (final peak in swing(0, fps)) {
+          expect(peak, closeTo(100, 12), reason: '$fps fps');
+        }
+      }
+    });
+
+    test('a lightly damped spring dies away as fast at 30 fps as at 120', () {
+      final slow = swing(0.15, 30), fast = swing(0.15, 120);
+      // exp(-2 * sqrt(40) * 0.15 * t / 2): 39 after a second, 15 after two.
+      expect(fast[1], closeTo(39, 6));
+      expect(fast[2], closeTo(15, 4));
+      for (var second = 1; second < 4; second++) {
+        expect(slow[second], closeTo(fast[second], 6), reason: 's $second');
+      }
+    });
+
+    test('the default spring arrives without overshooting', () {
+      for (final fps in [30, 60, 120]) {
+        final physics = const ParticlePhysics(gravityScale: 0, spring: 40);
+        final dt = 1 / fps;
+        var position = const Offset(100, 0), velocity = Offset.zero;
+        for (var frame = 0; frame < fps * 3; frame++) {
+          position += velocity * dt;
+          velocity = physics.applySpring(velocity, position, Offset.zero, dt);
+          expect(position.dx, greaterThan(-0.01));
+        }
+        expect(position.dx, lessThan(0.1));
+      }
+    });
+
+    test('the spring respects the speed cap and does nothing when it is off',
+        () {
+      const capped =
+          ParticlePhysics(gravityScale: 0, spring: 400, maxSpeed: 50);
+      final v = capped.applySpring(
+          Offset.zero, Offset.zero, const Offset(1000, 0), 0.1);
+      expect(v.distance, closeTo(50, 1e-9));
+      const off = ParticlePhysics(gravityScale: 0);
+      expect(
+        off.applySpring(
+            const Offset(3, 4), Offset.zero, const Offset(1000, 0), 0.1),
+        const Offset(3, 4),
+      );
+    });
+
+    testWidgets('physics written for 3.5 that overrides integrate still works',
+        (tester) async {
+      final physics = _Vortex();
+      final p =
+          _dot(at: const Offset(100, 100), target: const Offset(300, 100));
+      await tester.pumpWidget(_host(Particles(
+        particlePhysics: physics,
+        particles: [p],
+      )));
+      await _run(tester, 3);
+      expect(physics.calls, greaterThan(100));
+      // Its own force is applied, and the spring after it.
+      expect(p.position.dx, closeTo(300, 1));
     });
 
     testWidgets('new targets morph the particles to a new place',
@@ -436,4 +532,25 @@ void main() {
       expect(traveller.position, Offset.zero);
     });
   });
+}
+
+/// A subclass as one written against 3.5.0 would look: `integrate` with
+/// the parameters it had then.
+class _Vortex extends ParticlePhysics {
+  _Vortex() : super(gravityScale: 0, spring: 60);
+
+  int calls = 0;
+
+  @override
+  Offset integrate(
+    Offset velocity,
+    Offset position,
+    double deltaTime, {
+    double time = 0,
+    Offset cruiseVelocity = Offset.zero,
+  }) {
+    calls++;
+    return super.integrate(velocity, position, deltaTime,
+        time: time, cruiseVelocity: cruiseVelocity);
+  }
 }

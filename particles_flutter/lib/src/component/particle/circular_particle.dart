@@ -101,7 +101,7 @@ class CircularParticle extends Particle {
   final double radius;
 
   @override
-  late final Size extent = Size.square(radius * 2);
+  late final Size bodySize = Size.square(radius * 2);
 
   /// Blur sigma of a soft glow halo drawn behind the particle. 0 = no glow.
   ///

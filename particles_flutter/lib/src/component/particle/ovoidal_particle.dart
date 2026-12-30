@@ -47,7 +47,7 @@ class OvoidalParticle extends Particle {
   final double width;
 
   @override
-  late final Size extent = Size(width, height);
+  late final Size bodySize = Size(width, height);
 
   @override
   void drawParticle(Canvas canvas, Size size) {
