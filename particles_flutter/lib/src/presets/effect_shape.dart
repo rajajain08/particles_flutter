@@ -577,6 +577,10 @@ class _ShapeAssembly {
 
   double _time = 0;
 
+  /// Whether any time has passed for the particles since they were last
+  /// arranged: whether the engine has run a frame.
+  bool _ranSinceArranged = false;
+
   /// The radius the dots have at the moment; it eases toward the one that
   /// suits the form.
   double _dot = 0;
@@ -729,7 +733,7 @@ class _ShapeAssembly {
     // word forms from left to right.
     _arrange(form, sweep: sameShape ? 0 : 0.22, ragged: sameShape ? 0 : 0.24);
     if (_state.widget.paused) {
-      _settle();
+      settle();
       // The engine is standing still; have it painted again.
       _state._formChanged();
     }
@@ -751,12 +755,12 @@ class _ShapeAssembly {
     _arrange(form, sweep: 0.55, ragged: 0.4);
     // Paused from the start (reduced motion, say): no flight, the shape
     // is simply there.
-    if (_state.widget.paused) _settle();
+    if (_state.widget.paused) settle();
   }
 
   /// Puts every particle where it is going, at once and at rest, looking
-  /// as it should in the end.
-  void _settle() {
+  /// as it should in the end: what a paused text or shape shows.
+  void settle() {
     final form = _form;
     if (form != null) _dot = _dotFor(form);
     _motes.removeWhere((mote) => mote.leaving);
@@ -841,8 +845,20 @@ class _ShapeAssembly {
     final places = points.length;
     final staying = <_Mote>[];
     final leaving = <_Mote>[];
+    // A spare particle stays on to be seen fading out, and it is a frame
+    // of the engine that fades it and then takes it away. When none has run
+    // since the last time — the effect is on a hidden tab, under another
+    // route, offstage — nobody saw it begin to go and nothing would ever
+    // remove it: every change made out of sight would leave its spares in
+    // the list for good. Those go now.
+    final watched = _ranSinceArranged;
+    _ranSinceArranged = false;
     for (final mote in _motes) {
-      (mote.leaving ? leaving : staying).add(mote);
+      if (!mote.leaving) {
+        staying.add(mote);
+      } else if (watched) {
+        leaving.add(mote);
+      }
     }
     final had = staying.length;
     final next = <_Mote>[];
@@ -948,7 +964,7 @@ class _ShapeAssembly {
     }
     // Nothing moves while paused: take the new look at once. (This runs
     // while the effect is being built, so the engine is painted anyway.)
-    if (_state.widget.paused) _settle();
+    if (_state.widget.paused) settle();
   }
 
   // --- Every frame --------------------------------------------------------
@@ -959,6 +975,7 @@ class _ShapeAssembly {
 
   void tick(List<Particle> _, double deltaTime) {
     _time += deltaTime;
+    if (deltaTime > 0) _ranSinceArranged = true;
     final form = _form;
     if (form != null) {
       // The dots grow or shrink into the size that suits the form.
@@ -1082,7 +1099,12 @@ extension _FormedScenes on _ParticleEffectState {
             ),
         ],
       ),
-      onTick: assembly.tick,
+      onTick: (particles, deltaTime) {
+        // The effect may have moved under a pointer that has not (a page
+        // scrolled with the wheel): see where the pointer is over it now.
+        _locatePointer();
+        assembly.tick(particles, deltaTime);
+      },
       adapt: (size) => _formed(size, flyIn: false),
     );
   }

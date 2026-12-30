@@ -47,6 +47,8 @@ Measured with the benchmark app in the repository (profile mode, Apple M4 Pro, m
 - A particle recycled at the edge showed the color, size and opacity of its old life for one frame.
 - Burst particles lost the `rotation` their factory gave them (hearts and emoji popped by a controller were all upright).
 - `RadialBurst` with `particleCount: 1` always fired to the right.
+- A running effect ignored some option changes: a `wind` turned round to the same strength (`62.5` to `-62.5`) left snow, rain and petals drifting the old way.
+- `ParticleEffect.fire`, `.embers` and the stream of `.hearts` showed nothing when they were built `paused`. They now show a still scene, which is what `paused: MediaQuery.disableAnimationsOf(context)` is after.
 - Particles put into a running list in the place of others — the list cleared and filled again, an entry replaced — were left in the top-left corner instead of being scattered like added ones.
 - With `BoundType.bounce`, a particle that was outside an edge but already on its way back in (after a resize) was turned round and sent out again.
 - Confetti `shapes` built inline in `build` are compared by outline, so a rebuild with the same shapes changes nothing and different shapes of the same count are noticed.
@@ -59,6 +61,7 @@ Measured with the benchmark app in the repository (profile mode, Apple M4 Pro, m
 - With an `Emitter`, the canvas follows edits made to the particle list after the scene has started; in 3.5 it kept showing the particles it had released.
 - Connection lines fade exactly with distance where they used to fade in sixteen steps, so long, faint lines look a little smoother. `batched: false` draws lines as 3.5 did.
 - `Particle` has new members — `target`, `alignToVelocity`, `bodySize` — and `ParticlePhysics` has `spring`, `springDamping` and `applySpring`. A subclass of your own that already declares a member with one of these names has to rename it.
+- `ParticleEffect` asserts that `speed` and `scale` are finite and not negative. A negative `speed` used to fail further down, with a message about `timeScale`.
 - Right after it starts over, a particle's `age` can be slightly negative: it waits that long at its start-of-life look, so that particles created together drift apart in time.
 
 ## [3.5.0] - 30/12/2026.

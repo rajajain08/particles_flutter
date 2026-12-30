@@ -9,4 +9,7 @@
 library;
 
 export 'src/presets/particle_effect.dart';
+// What an effect takes as an argument and this package defines: with this
+// import alone, every option of every effect can be written.
 export 'src/utils/burst_emitter.dart' show BurstEmitterController;
+export 'src/utils/interactivity.dart' show PointerMode;

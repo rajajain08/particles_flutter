@@ -66,7 +66,9 @@ extension _AmbientScenes on _ParticleEffectState {
       onTick: (birds, deltaTime) {
         flock
           ..worldSize = _canvas
-          ..avoid = widget.interactive ? _pointer : null
+          // Asked for anew: the effect may have moved under a pointer
+          // that has not (a page scrolled with the wheel).
+          ..avoid = widget.interactive ? _locatePointer() : null
           ..update(birds, deltaTime);
       },
     );
@@ -177,10 +179,19 @@ extension _AmbientScenes on _ParticleEffectState {
     final wind = widget.wind;
     // A puff starts small and dense and swells to several times its size.
     const born = 0.45, grown = 2.4;
+    // Turbulence billows it; steering keeps it climbing and leaning,
+    // firmly enough that no puff is ever blown back down.
+    final physics = ParticlePhysics(
+      gravityScale: 0,
+      turbulence: 60 * unit,
+      turbulenceScale: 150 * unit,
+      steering: 1.7,
+    );
     return _Scene(
       // A puff is wider than it looks; keep it inside the widget.
       clipBehavior: Clip.hardEdge,
-      emitter: Emitter.area(
+      emitter: _stream(
+        size,
         area: (size) {
           final at = origin.alongSize(size);
           final half = size.width * spread / 2;
@@ -193,16 +204,9 @@ extension _AmbientScenes on _ParticleEffectState {
         },
         clusterSize: max(1, count ~/ 110),
         delay: const Duration(milliseconds: 30),
-        recycles: true,
+        physics: physics,
       ),
-      // Turbulence billows it; steering keeps it climbing and leaning,
-      // firmly enough that no puff is ever blown back down.
-      physics: ParticlePhysics(
-        gravityScale: 0,
-        turbulence: 60 * unit,
-        turbulenceScale: 150 * unit,
-        steering: 1.7,
-      ),
+      physics: physics,
       particles: List.generate(count, (_) {
         final color = _pick(palette);
         // Seconds it takes to get to the top; some puffs make it only

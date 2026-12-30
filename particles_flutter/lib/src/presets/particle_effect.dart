@@ -20,6 +20,7 @@ import 'package:particles_flutter/src/utils/burst_pattern.dart';
 import 'package:particles_flutter/src/utils/emitter.dart';
 import 'package:particles_flutter/src/utils/flocking.dart';
 import 'package:particles_flutter/src/utils/interactivity.dart';
+import 'package:particles_flutter/src/utils/particle_lifetime.dart';
 import 'package:particles_flutter/src/utils/particle_physics.dart';
 
 part 'effect_ambient.dart';
@@ -1203,6 +1204,18 @@ class ParticleEffect extends StatefulWidget {
     this.shapeSize,
     this.spread = 1,
   })  : assert(count == null || count >= 0, 'count cannot be negative'),
+        // Checked here, under the names the caller wrote: left to the
+        // engine they fail as a `timeScale`, or in the middle of a frame.
+        // (Written as comparisons, which a const constructor can evaluate
+        // and which a NaN never passes.)
+        assert(
+          speed >= 0 && speed < double.infinity,
+          'speed must be finite and cannot be negative',
+        ),
+        assert(
+          scale >= 0 && scale < double.infinity,
+          'scale must be finite and cannot be negative',
+        ),
         assert(popCount >= 0, 'popCount cannot be negative'),
         assert(fontSize == null || fontSize > 0, 'fontSize must be positive'),
         assert(shapeSize == null || shapeSize > 0, 'size must be positive'),
@@ -1248,6 +1261,12 @@ class ParticleEffect extends StatefulWidget {
   final double scale;
 
   /// Freezes the effect. While paused it schedules no frames.
+  ///
+  /// A paused [ParticleEffect.text] or [ParticleEffect.shape] is shown
+  /// assembled and at rest. A stream that starts out paused —
+  /// [ParticleEffect.smoke], [ParticleEffect.fire], [ParticleEffect.embers],
+  /// drifting [ParticleEffect.hearts] — shows a still of itself as it would
+  /// look after running for a while, not an empty canvas.
   final bool paused;
 
   /// Seed for the random number generator. Set it to get the exact same
@@ -1374,6 +1393,9 @@ class ParticleEffect extends StatefulWidget {
 
   /// The word or short line [ParticleEffect.text] writes in particles. A
   /// `\n` starts a new line.
+  ///
+  /// Particles suit a word or a few: a line of hundreds of characters is
+  /// no longer legible, and one of thousands draws nothing at all.
   final String text;
 
   /// Font size of [ParticleEffect.text] in logical pixels. `null` makes
@@ -1486,7 +1508,7 @@ class _ParticleEffectState extends State<ParticleEffect> {
 
   /// The canvas size and configuration [_scene] was built for.
   Size _sceneSize = Size.zero;
-  int _sceneConfig = 0;
+  List<Object?> _sceneConfig = const [];
 
   /// Whether the opening volley of an auto-playing confetti has been fired.
   /// It fires once per effect, not again when an option changes.
@@ -1508,8 +1530,13 @@ class _ParticleEffectState extends State<ParticleEffect> {
   /// particles every frame.
   Size _canvas = Size.zero;
 
-  /// Where the pointer is over the effect, or `null` when it is not. Only
+  /// Where the pointer is on the screen while it is over the effect (or
+  /// went down on it and is still down), or `null` when it is not. Only
   /// followed by the effects that react to it.
+  Offset? _pointerGlobal;
+
+  /// The same place in the effect's own coordinates, as of the last time
+  /// it was worked out: see [_locatePointer].
   Offset? _pointer;
 
   /// Where the pointer has been pressed since the last frame.
@@ -1559,9 +1586,14 @@ class _ParticleEffectState extends State<ParticleEffect> {
       _restart();
     }
     if (!widget._followsPointer) {
-      _pointer = null;
+      _pointerGone();
       _contact = null;
       _presses.clear();
+    }
+    if (widget.paused && !oldWidget.paused) {
+      // A text or shape that is paused is shown assembled and at rest,
+      // wherever its particles were when the pause came.
+      _assembly?.settle();
     }
     // Any other option that changed is picked up in build, where the scene
     // is adapted in place instead of being restarted.
@@ -1605,14 +1637,14 @@ class _ParticleEffectState extends State<ParticleEffect> {
       child: Listener(
         behavior: HitTestBehavior.translucent,
         onPointerHover: (event) {
-          if (_contact == null) _pointerMoved(event.localPosition);
+          if (_contact == null) _pointerMoved(event.position);
         },
         onPointerDown: (event) {
           _contact ??= event.pointer;
-          if (event.pointer == _contact) _pointerPressed(event.localPosition);
+          if (event.pointer == _contact) _pointerPressed(event.position);
         },
         onPointerMove: (event) {
-          if (event.pointer == _contact) _pointerMoved(event.localPosition);
+          if (event.pointer == _contact) _pointerMoved(event.position);
         },
         onPointerUp: (event) {
           if (event.pointer != _contact) return;
@@ -1630,32 +1662,60 @@ class _ParticleEffectState extends State<ParticleEffect> {
     );
   }
 
+  /// Works out where the pointer is over the effect from where it is on
+  /// the screen, and returns it: `null` when it is not over the effect.
+  ///
+  /// The one does not follow from the other for long. A page scrolled with
+  /// the mouse wheel moves the effect under a pointer that stays where it
+  /// is, and no pointer event says so; the scenes that are steered by the
+  /// pointer therefore ask on every frame.
+  Offset? _locatePointer() {
+    final global = _pointerGlobal;
+    if (global == null || !mounted) return _pointer = null;
+    // The box as it was last laid out, which is the one the pointer was
+    // tested against. (`context.size` would not do: it may not be asked
+    // while a new layout is pending, and a child that scrolls can ask for
+    // one between any two pointer events.)
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) {
+      return _pointer = null;
+    }
+    final local = box.globalToLocal(global);
+    return _pointer = (Offset.zero & box.size).contains(local) ? local : null;
+  }
+
+  /// The pointer is at [position] on the screen.
   void _pointerMoved(Offset position) {
+    // Where it was, in the coordinates of this moment.
+    final from = _locatePointer();
+    _pointerGlobal = position;
+    final to = _locatePointer();
     // A pointer that went down on the effect is followed wherever it is
     // dragged; once it is outside, it has left.
-    final box = context.size;
-    if (box != null && !(Offset.zero & box).contains(position)) {
+    if (to == null) {
       _pointerGone();
       return;
     }
-    final from = _pointer;
-    _pointer = position;
     final scene = _scene;
     // A paused effect takes no notice (and must not save up what the
     // pointer did for later).
     if (scene == null || widget.paused) return;
-    scene.onPointer?.call(from, position);
+    scene.onPointer?.call(from, to);
     _wake(scene);
   }
 
   void _pointerPressed(Offset position) {
-    if (_isFormed && !widget.paused && _presses.length < 8) {
-      _presses.add(position);
-    }
     _pointerMoved(position);
+    final at = _pointer;
+    if (at != null && _isFormed && !widget.paused && _presses.length < 8) {
+      _presses.add(at);
+    }
   }
 
-  void _pointerGone() => _pointer = null;
+  void _pointerGone() {
+    _pointerGlobal = null;
+    _pointer = null;
+  }
 
   /// Starts the engine of a scene that was resting — if the pointer has
   /// given it something to do. (Woken for nothing, it would never be told
@@ -1726,29 +1786,38 @@ class _ParticleEffectState extends State<ParticleEffect> {
 
   /// The parts of the configuration that are baked into the scene.
   /// [ParticleEffect.speed] and [ParticleEffect.paused] are applied live.
-  static int _configOf(ParticleEffect w) => Object.hash(
-        Object.hash(
-          w._kind,
-          w.count,
-          w.colors == null ? null : Object.hashAll(w.colors!),
-          w.wind,
-          w.scale,
-          w.seed,
-          w.controller,
-          w.autoPlay,
-          w.style,
-          w.origin,
-          w.shapes == null ? null : Object.hashAll(w.shapes!.map(_outlineOf)),
-          w.popCount,
-          w.interactive,
-          w.lineColor,
-          w.connectDistance,
-          Object.hashAll(w.emojis),
-          w.rising,
-          w.textStyle,
-          Object.hashAll(w.images),
-          w.imageSize,
-        ),
+  ///
+  /// They are kept as the values they are and compared one by one
+  /// ([_sameConfig]). A hash of them would be shorter, and is not enough
+  /// to go by: on the Dart VM `Object.hash` does not see the sign of a
+  /// number such as `62.5`, so a wind that has turned round, or a plume
+  /// moved to the mirror image of its place, would pass for no change at
+  /// all.
+  ///
+  /// The lists are copied, so that one changed in place counts as changed;
+  /// paths, which have no value of their own, are stood in for by their
+  /// outlines.
+  static List<Object?> _configOf(ParticleEffect w) => [
+        w._kind,
+        w.count,
+        w.colors?.toList(growable: false),
+        w.wind,
+        w.scale,
+        w.seed,
+        w.controller,
+        w.autoPlay,
+        w.style,
+        w.origin,
+        w.shapes?.map(_outlineOf).toList(growable: false),
+        w.popCount,
+        w.interactive,
+        w.lineColor,
+        w.connectDistance,
+        w.emojis.toList(growable: false),
+        w.rising,
+        w.textStyle,
+        w.images.toList(growable: false),
+        w.imageSize,
         w.rockets,
         w.pointerMode,
         w.connectPointer,
@@ -1761,41 +1830,59 @@ class _ParticleEffectState extends State<ParticleEffect> {
         w.image,
         w.shapeSize,
         w.spread,
-      );
+      ];
 
-  /// A number that is the same for two paths that draw the same outline
-  /// and (as good as always) different for two that do not.
+  /// Whether [a] and [b], both from [_configOf], hold the same values.
+  static bool _sameConfig(List<Object?> a, List<Object?> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final one = a[i], other = b[i];
+      final same = one is List<Object?> && other is List<Object?>
+          ? listEquals(one, other)
+          : one == other;
+      if (!same) return false;
+    }
+    return true;
+  }
+
+  /// What was measured of [path], which is the same for two paths that
+  /// draw the same outline and (as good as always) different for two that
+  /// do not.
   ///
   /// Paths have no value equality, and a list of them built inline in
   /// `build` holds new ones every time, so this is what says whether
   /// [ParticleEffect.shapes] really changed: the box around the path, and
   /// for every contour its length, whether it is closed and where a few
   /// points along it are.
-  static int _outlineOf(Path path) {
+  static _Outline _outlineOf(Path path) {
     final known = _outlines[path];
     if (known != null) return known;
     final bounds = path.getBounds();
-    var hash = Object.hash(
+    final measures = <Object?>[
       bounds.left,
       bounds.top,
       bounds.right,
       bounds.bottom,
       path.fillType,
-    );
+    ];
     for (final contour in path.computeMetrics()) {
       final length = contour.length;
-      hash = Object.hash(hash, length, contour.isClosed);
+      measures
+        ..add(length)
+        ..add(contour.isClosed);
       for (final fraction in const [0.0, 0.19, 0.43, 0.71]) {
         final at = contour.getTangentForOffset(length * fraction)?.position;
-        hash = Object.hash(hash, at?.dx, at?.dy);
+        measures
+          ..add(at?.dx)
+          ..add(at?.dy);
       }
     }
-    return _outlines[path] = hash;
+    return _outlines[path] = _Outline(measures);
   }
 
   /// Outlines already measured, so that a path which is kept around is
   /// measured once.
-  static final Expando<int> _outlines = Expando<int>();
+  static final Expando<_Outline> _outlines = Expando<_Outline>();
 
   _Scene _build(Size size) {
     _rng = widget.seed == null ? Random() : Random(widget.seed);
@@ -1928,6 +2015,38 @@ class _ParticleEffectState extends State<ParticleEffect> {
     final palette = widget.colors;
     final from = (palette == null || palette.isEmpty) ? fallback : palette;
     return from[_rng.nextInt(from.length)];
+  }
+
+  /// The emitter of a stream: particles released from [area], a cluster
+  /// of [clusterSize] every [delay], and sent back there when they have
+  /// burnt out or left.
+  ///
+  /// An effect that is paused from the start (for reduced motion, say)
+  /// gets the stream as it would look had it been running, moved until
+  /// then by [physics]: see [_Underway].
+  Emitter _stream(
+    Size size, {
+    required Rect Function(Size size) area,
+    required Duration delay,
+    int clusterSize = 1,
+    ParticlePhysics? physics,
+  }) {
+    if (widget.paused) {
+      return _Underway(
+        area: area,
+        clusterSize: clusterSize,
+        delay: delay,
+        canvas: size,
+        rng: _rng,
+        physics: physics,
+      );
+    }
+    return Emitter.area(
+      area: area,
+      clusterSize: clusterSize,
+      delay: delay,
+      recycles: true,
+    );
   }
 
   // --- Ambient effects ---------------------------------------------------
@@ -2085,21 +2204,23 @@ class _ParticleEffectState extends State<ParticleEffect> {
             Color(0xFF8A1F0A),
           ];
     final count = _count(size, 1.5, 20, 170);
+    const physics = ParticlePhysics(
+      gravityScale: 0,
+      turbulence: 70,
+      turbulenceScale: 130,
+      steering: 0.8,
+    );
     return _Scene(
       // Released from just below the bottom edge; an ember that burns out
       // or drifts off is sent back there.
-      emitter: Emitter.area(
+      emitter: _stream(
+        size,
         area: _bottomEdge,
         clusterSize: max(1, count ~/ 45),
         delay: const Duration(milliseconds: 70),
-        recycles: true,
+        physics: physics,
       ),
-      physics: const ParticlePhysics(
-        gravityScale: 0,
-        turbulence: 70,
-        turbulenceScale: 130,
-        steering: 0.8,
-      ),
+      physics: physics,
       particles: List.generate(count, (i) {
         return CircularParticle(
           radius: _between(1.2, 3.0) * s,
@@ -2142,24 +2263,26 @@ class _ParticleEffectState extends State<ParticleEffect> {
     final unit = size.height / 300;
     final count = widget.count ??
         (285 * size.width / size.height).round().clamp(60, 900).toInt();
+    // Turbulence makes the flames flicker and lean; steering keeps them
+    // climbing.
+    final physics = ParticlePhysics(
+      gravityScale: 0,
+      turbulence: 300 * unit,
+      turbulenceScale: 70 * unit,
+      steering: 2.2,
+    );
     return _Scene(
       blendMode: BlendMode.plus,
       // Born along the bottom edge; a puff that has burnt out starts again
       // there.
-      emitter: Emitter.area(
+      emitter: _stream(
+        size,
         area: _fireBed,
         clusterSize: max(1, count ~/ 50),
         delay: const Duration(milliseconds: 16),
-        recycles: true,
+        physics: physics,
       ),
-      // Turbulence makes the flames flicker and lean; steering keeps them
-      // climbing.
-      physics: ParticlePhysics(
-        gravityScale: 0,
-        turbulence: 300 * unit,
-        turbulenceScale: 70 * unit,
-        steering: 2.2,
-      ),
+      physics: physics,
       particles: List.generate(count, (_) {
         // A few tongues reach much higher than the rest.
         final reach = pow(_rng.nextDouble(), 1.5).toDouble();
@@ -2367,22 +2490,24 @@ class _ParticleEffectState extends State<ParticleEffect> {
     Path path() => paths[_rng.nextInt(paths.length)];
     final stream = widget.autoPlay;
     final count = stream ? _count(size, 0.5, 8, 60) : 0;
+    const physics = ParticlePhysics(
+      gravityScale: 0,
+      turbulence: 40,
+      turbulenceScale: 150,
+      steering: 0.9,
+    );
     return _Scene(
       // Released from the bottom edge; a heart that has faded out or left
       // is sent back there.
       emitter: !stream
           ? null
-          : Emitter.area(
+          : _stream(
+              size,
               area: _bottomEdge,
               delay: Duration(milliseconds: (4600 / max(1, count)).round()),
-              recycles: true,
+              physics: physics,
             ),
-      physics: const ParticlePhysics(
-        gravityScale: 0,
-        turbulence: 40,
-        turbulenceScale: 150,
-        steering: 0.9,
-      ),
+      physics: physics,
       particles: List.generate(count, (_) {
         return PathParticle(
           path: path(),
@@ -2732,6 +2857,13 @@ class _ParticleEffectState extends State<ParticleEffect> {
     if (host != null && identical(host.effect, widget)) host.onComplete();
   }
 
+  /// Whether this effect is the one [showParticleEffect] is playing over
+  /// the screen.
+  bool get _inOverlay {
+    final host = context.getInheritedWidgetOfExactType<_OverlayHooks>();
+    return host != null && identical(host.effect, widget);
+  }
+
   /// Keeps the engine's state when the effect moves in the tree: a child
   /// appearing or going away, or [ParticleEffect.behind] flipping.
   final GlobalKey _effectKey = GlobalKey();
@@ -2765,7 +2897,14 @@ class _ParticleEffectState extends State<ParticleEffect> {
         ),
       ),
     );
-    final decorated = KeyedSubtree(key: _childKey, child: child);
+    final decorated = KeyedSubtree(
+      key: _childKey,
+      // Played over the screen, the effect must not take a touch from the
+      // app under it, and its child is part of it. (The overlay cannot say
+      // so for an effect that follows the pointer: that one has to see the
+      // pointer go by.)
+      child: _inOverlay ? IgnorePointer(child: child) : child,
+    );
     return Stack(
       alignment: Alignment.topLeft,
       fit: StackFit.passthrough,
@@ -2797,7 +2936,14 @@ class _ParticleEffectState extends State<ParticleEffect> {
   }
 
   Widget _buildParticles(Size size) {
-    if (size.isEmpty || !size.isFinite) return SizedBox.fromSize(size: size);
+    if (size.isEmpty || !size.isFinite) {
+      // No canvas, no engine — and what the engine was drawing has gone
+      // with it. A scene that rests when idle is at rest from here on: the
+      // engine that takes over when there is a canvas again starts with
+      // nothing in the air, and so would never report that it had finished.
+      _resting = true;
+      return SizedBox.fromSize(size: size);
+    }
     if (widget._kind == _EffectKind.images && _images == null) {
       // Still loading: hold the space, draw nothing.
       return SizedBox.fromSize(size: size);
@@ -2817,7 +2963,7 @@ class _ParticleEffectState extends State<ParticleEffect> {
     var scene = _scene;
     if (scene == null) {
       scene = _build(size);
-    } else if (config != _sceneConfig || _outgrown(size, scene)) {
+    } else if (!_sameConfig(config, _sceneConfig) || _outgrown(size, scene)) {
       scene = _adapt(scene, size);
     }
     if (!identical(scene, _scene)) {
@@ -2859,7 +3005,110 @@ class _ParticleEffectState extends State<ParticleEffect> {
     // Always there for a text, even an empty one, so that the engine
     // under it keeps its place in the tree as the text comes and goes.
     final text = widget.text.trim();
-    return Semantics(label: text.isEmpty ? null : text, child: canvas);
+    return Semantics(
+      label: text.isEmpty ? null : text,
+      // A label has to say which way it reads. Like every other effect,
+      // this one must not need a Directionality above it for that.
+      textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
+      child: canvas,
+    );
+  }
+}
+
+/// What [_ParticleEffectState._outlineOf] measured of a path. Two paths
+/// with equal outlines are taken to be the same shape.
+@immutable
+class _Outline {
+  const _Outline(this.measures);
+
+  final List<Object?> measures;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Outline && listEquals(other.measures, measures);
+
+  @override
+  int get hashCode => Object.hashAll(measures);
+}
+
+/// The emitter of a stream that is paused from the start.
+///
+/// An engine that is standing still releases its first cluster and no
+/// more, and that one at the very start of its life: for smoke, fire and
+/// hearts, which fade in, a canvas with nothing on it. This emitter hands
+/// the engine every particle at once instead, each of them somewhere along
+/// its way and as old as that makes it — the picture the stream would be
+/// showing had it been running for a while. Once it is no longer paused it
+/// runs on from there like any other.
+class _Underway extends Emitter {
+  _Underway({
+    required super.area,
+    required this.canvas,
+    required this.rng,
+    this.physics,
+    super.clusterSize,
+    super.delay,
+  }) : super.area(recycles: true);
+
+  /// The size of the canvas the stream is laid out on.
+  final Size canvas;
+  final Random rng;
+
+  /// The forces that would have moved the particles until now.
+  final ParticlePhysics? physics;
+
+  @override
+  Future<void> emit(List<Particle> particles, List<Particle> render) async {
+    // The way each particle has come is walked in steps of a thirtieth of
+    // a second: it is done once, and nobody sees it being done.
+    const step = 1 / 30;
+    final forces = physics;
+    for (final particle in particles) {
+      var position = spawnPosition(canvas, rng);
+      var velocity = particle.velocity;
+      var age = 0.0;
+      // How long ago it was released: anything up to a whole life.
+      var before = rng.nextDouble() * (particle.lifetime ?? 0);
+      while (before > 0) {
+        final deltaTime = before < step ? before : step;
+        before -= deltaTime;
+        age += deltaTime;
+        position += velocity * deltaTime;
+        if (_hasLeft(position, velocity)) {
+          // It would have been sent back to start again from there.
+          position = spawnPosition(canvas, rng);
+          velocity = particle.velocity;
+          age = 0;
+        } else if (forces != null) {
+          velocity = forces.integrate(
+            velocity,
+            position,
+            deltaTime,
+            time: -before,
+            cruiseVelocity: particle.velocity,
+          );
+        }
+      }
+      particle
+        ..position = position
+        ..currentVelocity = velocity
+        ..age = age;
+      // The engine gives a particle the look of its age when it moves it,
+      // which a paused one never does.
+      ParticleLifetime.update(particle);
+      render.add(particle);
+    }
+  }
+
+  /// Whether a particle at [at] moving at [velocity] has left the canvas:
+  /// the engine's own rule for sending one back to its emitter — more than
+  /// a few pixels beyond an edge, and not on its way in.
+  bool _hasLeft(Offset at, Offset velocity) {
+    const margin = 5.0;
+    return (at.dx > canvas.width + margin && velocity.dx >= 0) ||
+        (at.dx < -margin && velocity.dx <= 0) ||
+        (at.dy > canvas.height + margin && velocity.dy >= 0) ||
+        (at.dy < -margin && velocity.dy <= 0);
   }
 }
 

@@ -8,6 +8,47 @@ class _Flight {
   final Offset to;
 }
 
+/// Launches the rockets of [ParticleEffect.fireworks]. Each carries a shell
+/// up — the sparks and the flash, which are emitters of their own — and
+/// sets it off where it burns out.
+class _RocketLauncher extends BurstEmitter {
+  _RocketLauncher({
+    required this.shell,
+    required this.flash,
+    required super.position,
+    required super.particleCount,
+    required super.particleFactory,
+    required super.maxPoolSize,
+    required super.onParticleExpired,
+    super.pattern,
+    super.initialDelay,
+    super.repeatCount,
+    super.repeatInterval,
+    super.enableTrails,
+    super.controller,
+  });
+
+  final BurstEmitter shell;
+  final BurstEmitter flash;
+
+  /// Sets the shell off at [at].
+  void burst(Offset at) {
+    shell.trigger(at: at);
+    flash.trigger(at: at);
+  }
+
+  /// To whoever holds the controller, a rocket and the shell it carried up
+  /// are one firework: `controller.clear()` has to remove both. It reaches
+  /// the rockets; the shells, which hang off a controller of their own, it
+  /// reaches through here.
+  @override
+  void clear() {
+    super.clear();
+    shell.clear();
+    flash.clear();
+  }
+}
+
 extension _FireworkScenes on _ParticleEffectState {
   static const _fireworkPalette = [
     Color(0xFFFF5C7A),
@@ -29,9 +70,17 @@ extension _FireworkScenes on _ParticleEffectState {
     // Sparks fly out fast, drag brakes them into a sphere, gravity makes it
     // sag.
     const physics = ParticlePhysics(gravityScale: 95, drag: 1.7);
+    // How many shells of one launcher can be in the air at once before the
+    // newest takes its sparks from the oldest. A shell of the show has the
+    // sky to itself, or nearly: eight is plenty. Shells fired through the
+    // controller come as fast as they are asked for — a finale, a quick
+    // finger — and get room for 64, or for as many as come to a few
+    // thousand sparks when that is fewer.
+    const showRoom = 8;
+    final volleyRoom = (4800 ~/ sparks).clamp(showRoom, 64).toInt();
 
     final bursts = <BurstEmitter>[];
-    final launchers = <BurstEmitter>[];
+    final launchers = <_RocketLauncher>[];
 
     // A shell is two emitters that fire together from the same point: the
     // sparks and a brief flash at the center. With a rocket, a third one
@@ -43,6 +92,7 @@ extension _FireworkScenes on _ParticleEffectState {
       BurstEmitterController? controller,
       Duration initialDelay = Duration.zero,
       Duration interval = Duration.zero,
+      int room = showRoom,
     }) {
       var center = Offset.zero;
       Offset pickCenter(Size size) => center = Offset(
@@ -59,9 +109,9 @@ extension _FireworkScenes on _ParticleEffectState {
         position: pickCenter,
         particleCount: sparks,
         // Room for every shell that can be in the air at once (a spark
-        // lives up to 1.9 s; a one-color show, or a quick finger, launches
+        // lives up to 1.9 s; a one-color show, or a volley, launches
         // several shells in that time) so none is cut short.
-        maxPoolSize: sparks * 8,
+        maxPoolSize: sparks * room,
         repeatCount: 0,
         initialDelay: initialDelay,
         repeatInterval: interval,
@@ -90,7 +140,7 @@ extension _FireworkScenes on _ParticleEffectState {
         // Fires right after the sparks, from the point they just picked.
         position: (_) => center,
         particleCount: 1,
-        maxPoolSize: 8,
+        maxPoolSize: room,
         repeatCount: 0,
         initialDelay: initialDelay,
         repeatInterval: interval,
@@ -114,7 +164,10 @@ extension _FireworkScenes on _ParticleEffectState {
           color ?? const Color(0xFFFFE9B8),
           0.3,
         )!;
-        final launcher = BurstEmitter(
+        late final _RocketLauncher launcher;
+        launcher = _RocketLauncher(
+          shell: shell,
+          flash: flash,
           controller: controller,
           // The emitter is told where the shell is to burst, so that
           // `trigger(at: point)` means that point. The rocket is brought
@@ -122,7 +175,12 @@ extension _FireworkScenes on _ParticleEffectState {
           // [_flyRockets]) and flies up from there.
           position: pickCenter,
           particleCount: 1,
-          maxPoolSize: 16,
+          // A rocket is in the air for a second at most, so this is far
+          // more than a show or a finger can have up at once: a volley of
+          // dozens fired in one go all fly. Past it the engine takes the
+          // oldest rocket for the new launch, and [_flyRockets] sees to it
+          // that the shell of that one is not lost.
+          maxPoolSize: 128,
           repeatCount: 0,
           initialDelay: initialDelay,
           repeatInterval: interval,
@@ -143,8 +201,7 @@ extension _FireworkScenes on _ParticleEffectState {
             // Exactly where it was sent, not a frame's flight short of it.
             final at = _flights[burnt]?.to ?? burnt.position;
             _flights[burnt] = null;
-            shell.trigger(at: at);
-            flash.trigger(at: at);
+            launcher.burst(at);
           },
         );
         // Ahead of its shell in the list, so that the shell bursts in the
@@ -181,6 +238,7 @@ extension _FireworkScenes on _ParticleEffectState {
         color: null,
         rocket: widget.rockets ?? false,
         controller: widget.controller,
+        room: volleyRoom,
       );
     }
     return _Scene(
@@ -192,13 +250,18 @@ extension _FireworkScenes on _ParticleEffectState {
   /// Moves every rocket along its way. A rocket's place is a function of
   /// its age alone — fast off the ground, slowing as it nears the top — so
   /// it arrives exactly where its shell is to burst, at any frame rate.
-  void _flyRockets(List<BurstEmitter> launchers) {
+  void _flyRockets(List<_RocketLauncher> launchers) {
     final size = _canvas;
     for (final launcher in launchers) {
       for (final rocket in launcher.particles) {
         if (rocket.isExpired) continue;
         var flight = _flights[rocket];
         if (flight == null || rocket.currentOpacity == 0) {
+          // Launched again while it was still flying: every rocket was in
+          // the air, and the engine took the oldest for the new launch.
+          // The shell it was carrying bursts now, where it was to burst,
+          // rather than never.
+          if (flight != null) launcher.burst(flight.to);
           // Just launched: it sits where it is to burst. Take it down to
           // the bottom edge, a little to one side.
           final to = rocket.position;
