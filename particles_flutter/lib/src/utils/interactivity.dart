@@ -91,7 +91,8 @@ class ParticleInteraction extends StatefulWidget {
     this.connectPointer = false,
   }) : _hoverRadius = hoverRadius;
 
-  /// An interaction that moves nothing: both radii are zero.
+  /// An interaction that moves nothing: both radii are zero, so [mode] and
+  /// [strength] have nothing to act on unless a radius is given as well.
   ///
   /// On its own it does nothing at all. With [connectPointer] it is the
   /// way to draw the lines without disturbing the particles:

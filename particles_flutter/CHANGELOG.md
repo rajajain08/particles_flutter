@@ -7,7 +7,7 @@ Nothing needs changing in code written for 3.5 (or 3.2). The "Changed" section l
 - `ParticleEffect.text`: a word or short line written in particles. They fly in from all over the canvas, settle on the letters and shimmer; the pointer or a finger parts them and they flow back. Change `text` and the same particles rearrange into the new word. `colors` run through the text as a gradient, `fontSize: null` fits the text to the widget, and screen readers are told the text.
 - `ParticleEffect.shape`: the same for an `IconData` or any `ImageProvider` — a logo that assembles itself. An image keeps its own colors, particle by particle; a new icon or image morphs the particles.
 - `ParticleEffect.swarm`: a flock that forms groups, turns together, splits and rejoins, and parts around the pointer.
-- `ParticleEffect.trail`: glints and a glowing line that follow the pointer or finger. It only watches the pointer — taps and scrolling reach what is underneath — and schedules no frames while the pointer rests. Works through `showParticleEffect` too.
+- `ParticleEffect.trail`: glints and a glowing line that follow the pointer or finger. It only watches the pointer — taps and scrolling reach what is underneath — and schedules no frames while the pointer rests. It can be played through `showParticleEffect` too.
 - `ParticleEffect.warp`: stars streaking outward from a point; `speed` goes from drifting dots to hyperspace lines.
 - `ParticleEffect.bokeh`: large, soft, out-of-focus lights that drift and breathe.
 - `ParticleEffect.smoke`: puffs that swell and thin as they climb, from the whole bottom edge or as a plume from `origin`, leaning with `wind`. Normal blending, so it shows on light backgrounds as well as dark.
@@ -28,6 +28,17 @@ Nothing needs changing in code written for 3.5 (or 3.2). The "Changed" section l
 - `Particles.simulateWhenHidden`. A `Particles` that is not being painted — scrolled out of a list, offstage — now stops simulating; pass `true` to keep it going.
 - Trails are sampled on a clock of their own (64 times a second), so a trail is as long at 120 Hz as at 60 Hz.
 
+**Faster**
+
+Measured with the benchmark app in the repository (profile mode, Apple M4 Pro, macOS, 1280×800 at 2x, 120 Hz), UI + GPU time per frame, 3.5.0 → 3.6.0:
+
+- Connection lines are drawn as textured quads, all of them in one call, each with its own color and exact fade. A network of 1,000 dots went from 7.5 ms to 1.5 ms (GPU time from 6.7 ms to 0.6 ms). Networks whose particles differ in color, which used to cost a draw call per line, are batched too.
+- `ImageParticle`s and `TextParticle`s are batched: 32 or more in a row — any mix of images, emoji and sizes — are drawn in one call from a shared atlas. 1,000 image particles went from 5.0 ms to 0.4 ms, 300 emoji from 1.4 ms to 0.4 ms. An image joins the atlas when its outermost pixels are transparent (a sprite with a margin) and it is at most 512 px.
+- Circles, rectangles and confetti: the painter finds its runs in one pass and writes straight into the batch. 20,000 circles went from 1.9 ms to 1.5 ms.
+- With a `clipBehavior`, particles and lines wholly outside the canvas are not drawn at all.
+- A scene that is out of sight stops its clock: no simulation and no frames are scheduled until it is seen again.
+- The images every scene shares (the sprite sheet, the pictures of text) are given back when the platform reports memory pressure, and a scene's image atlas goes with the scene.
+
 **Fixed**
 
 - A recycling `Emitter` placed more than a few pixels outside the canvas never showed a particle: they were recycled before they came into view. A particle is now recycled only when it is outside and not on its way in.
@@ -36,13 +47,18 @@ Nothing needs changing in code written for 3.5 (or 3.2). The "Changed" section l
 - A particle recycled at the edge showed the color, size and opacity of its old life for one frame.
 - Burst particles lost the `rotation` their factory gave them (hearts and emoji popped by a controller were all upright).
 - `RadialBurst` with `particleCount: 1` always fired to the right.
+- Particles put into a running list in the place of others — the list cleared and filled again, an entry replaced — were left in the top-left corner instead of being scattered like added ones.
+- With `BoundType.bounce`, a particle that was outside an edge but already on its way back in (after a resize) was turned round and sent out again.
 - Confetti `shapes` built inline in `build` are compared by outline, so a rebuild with the same shapes changes nothing and different shapes of the same count are noticed.
 
 **Changed**
 
 - With `BoundType.bounce` a particle turns around when its side, not its middle, reaches an edge, so it stays inside the canvas whole (the network preset's dots, bouncing balls). Shapes report their size through the new `Particle.bodySize`; a custom shape that does not override it bounces on its middle as before.
 - `ParticleEffect.fireworks()` without a controller sends its shells up on rockets, so the first burst comes about half a second later than before. `rockets: false` restores the old show.
-- A `Particles` widget that is not painted stops simulating (see `simulateWhenHidden`).
+- A `Particles` widget that is not painted stops simulating (see `simulateWhenHidden`). Bursts asked for while it is out of sight do not pile up: the latest one fires when it is seen again.
+- With an `Emitter`, the canvas follows edits made to the particle list after the scene has started; in 3.5 it kept showing the particles it had released.
+- Connection lines fade exactly with distance where they used to fade in sixteen steps, so long, faint lines look a little smoother. `batched: false` draws lines as 3.5 did.
+- `Particle` has new members — `target`, `alignToVelocity`, `bodySize` — and `ParticlePhysics` has `spring`, `springDamping` and `applySpring`. A subclass of your own that already declares a member with one of these names has to rename it.
 - Right after it starts over, a particle's `age` can be slightly negative: it waits that long at its start-of-life look, so that particles created together drift apart in time.
 
 ## [3.5.0] - 30/12/2026.

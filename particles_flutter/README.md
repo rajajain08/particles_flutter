@@ -271,7 +271,7 @@ ParticleEffect.trail(child: page)
 showParticleEffect(context, const ParticleEffect.trail(), duration: const Duration(minutes: 1));
 ```
 
-It only watches the pointer: taps, drags and scrolling reach the page as before, and nothing is drawn (or scheduled) while the pointer rests. `ParticleEffect.swarm`, `text` and `shape` follow the pointer the same way. They see it where hit testing reaches them, so wrap the page with `child:` rather than laying the effect under an opaque widget.
+It only watches the pointer: taps, drags and scrolling reach the page as before, and while the pointer rests nothing is drawn and no frames are scheduled (played through `showParticleEffect`, the overlay's own clock keeps running until its `duration` is up). `ParticleEffect.swarm`, `text` and `shape` follow the pointer the same way. They see it where hit testing reaches them, so wrap the page with `child:` rather than laying the effect under an opaque widget.
 
 ## Build your own
 
@@ -543,7 +543,7 @@ Full API docs with examples: [pub.dev/documentation/particles_flutter](https://p
 | `paused` | `bool` | `false` | Freeze; no frames are scheduled while paused. |
 | `timeScale` | `double` | `1` | Speed multiplier for the whole simulation. |
 | `clipBehavior` | `Clip` | `Clip.none` | Clip particles to the canvas. |
-| `batched` | `bool` | `true` | Draw long runs of plain circles (and their glows), rectangles and confetti from a sprite sheet in one call. `Particles.batchingEnabled = false` turns it off app-wide, presets included. |
+| `batched` | `bool` | `true` | Draw long runs of plain circles (and their glows), rectangles and confetti, of images and text, and the connection lines, in one call each. `Particles.batchingEnabled = false` turns it off app-wide, presets included. |
 | `blendMode` | `BlendMode` | `srcOver` | How particles blend with each other. `BlendMode.plus` adds their light up: fire, sparks, neon. |
 | `random` | `Random?` | `null` | Seeded source of randomness for reproducible scenes. |
 
@@ -789,7 +789,9 @@ Read it with these in mind:
 
 ### Getting the most out of it
 
-- Plain `CircularParticle`s, `RectangularParticle`s and `ConfettiParticle`s are the cheapest things to draw, by a wide margin: they are batched. Rings (`strokeWidth`), paths, text, images and subclasses are drawn one by one.
+- Plain `CircularParticle`s, `RectangularParticle`s and `ConfettiParticle`s are the cheapest things to draw, by a wide margin: 32 or more in a row are one draw call. So are 32 or more `ImageParticle`s and `TextParticle`s in a row, in any mix. Rings (`strokeWidth`), paths, long thin rectangles and subclasses are drawn one by one.
+- An image is batched when its outermost pixels are transparent — a sprite with a little margin, not a photo that fills its frame — and it is at most 512 px; it joins the batch a frame or two after it is first drawn.
+- Keep batchable particles together in the list: every particle of another kind in between ends a run.
 - A glow costs nothing extra inside a batch. Outside one (fewer than 32 batchable particles in a row) it is a blur per particle per frame.
 - `connectDots` cost follows the number of *lines*, not particles. Keep `maxDistance` modest in dense scenes.
 - Give burst particles a `lifetime` so their pool slots are reused.
@@ -892,13 +894,13 @@ Code written for 3.2 compiles unchanged against 3.6: the separate `engine.dart`,
 From 3.5 to 3.6 nothing needs changing. What you may notice:
 
 - **Fireworks rise on rockets.** The automatic show of `ParticleEffect.fireworks()` sends every shell up from the bottom edge, so the first burst comes about half a second later. `rockets: false` is the show as it was.
-- **Off screen means off.** A `Particles` that is not being painted — scrolled out of a list, offstage — stops simulating and costs nothing. `simulateWhenHidden: true` keeps it going.
+- **Off screen means off.** A `Particles` that is not being painted — scrolled out of a list, offstage, fully transparent — stops its clock: nothing is simulated and no frames are scheduled until it is seen again. Bursts asked for meanwhile do not pile up; the latest one fires when it returns. `simulateWhenHidden: true` keeps it going.
 - **No more popping into view.** A particle that starts over after its `lifetime` waits a moment at its start-of-life look; it used to start up to 15 % into its life, which skipped the beginning of a fade-in. Its `age` is slightly negative during that wait.
 - **Burst particles keep the `rotation` their factory gave them**; it used to be reset to 0. A `RadialBurst` of a single particle fires in a random direction, not always to the right.
 - **Emitters outside the canvas work.** A recycling emitter placed beyond an edge used to recycle its particles before they were ever seen.
 - **A scene that starts `paused` draws its connection lines.**
 - **Bouncing particles turn around at their side.** With `BoundType.bounce` a particle used to travel until its middle reached the edge, half of it outside the canvas. It now stays inside whole, so it turns up to half its size earlier.
-- **Connection lines, images and emoji are batched** like circles (see [Performance](#performance)). They look the same; `batched: false` draws them one by one as before, and now covers lines too.
+- **Connection lines, images and emoji are batched** like circles (see [Performance](#performance)). They look the same, lines a little smoother: their fade is exact where it used to go in sixteen steps. `batched: false` draws them as 3.5 did.
 
 See the [changelog](https://pub.dev/packages/particles_flutter/changelog) for the full list.
 
