@@ -1,7 +1,8 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show internal;
+import 'package:flutter/foundation.dart' show internal, visibleForTesting;
 import 'package:flutter/painting.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:particles_flutter/src/component/particle/particle.dart';
 
 /// A particle that draws a short piece of text — most usefully an emoji.
@@ -67,8 +68,18 @@ class TextParticle extends Particle {
   @internal
   static void releaseGlyphs() => _Glyph._dropAll();
 
+  /// Tells the cache of pictures that a painter is about to draw a frame:
+  /// how it knows which pictures are no longer drawn.
+  @internal
+  static void paintBegins() {
+    if (_Glyph._cache.length >= _Glyph._capacity) _Glyph._trim(painter: true);
+  }
+
+  /// How many pictures of text are cached.
+  @visibleForTesting
+  static int get debugGlyphCount => _Glyph._cache.length;
+
   _Glyph? _glyph;
-  int _glyphEpoch = -1;
   double _glyphRatio = 0;
 
   static final Paint _paint =
@@ -79,11 +90,13 @@ class TextParticle extends Particle {
   _Glyph _currentGlyph() {
     final ratio = _Glyph.pixelRatio;
     var glyph = _glyph;
-    if (glyph == null || _glyphEpoch != _Glyph.epoch || _glyphRatio != ratio) {
+    // The cache may have let go of the picture this particle drew last
+    // (its image is disposed then): ask for it again.
+    if (glyph == null || glyph.released || _glyphRatio != ratio) {
       glyph = _glyph = _Glyph.of(text, style, ratio);
-      _glyphEpoch = _Glyph.epoch;
       _glyphRatio = ratio;
     }
+    glyph.lastUsed = _Glyph.clock;
     return glyph;
   }
 
@@ -139,14 +152,35 @@ class _Glyph {
   /// Where to draw it, in logical pixels, centered on the particle.
   final Rect box;
 
+  /// The value of [clock] when a particle last drew this glyph.
+  int lastUsed = clock;
+
+  /// Whether the cache has let go of this glyph and disposed its [image].
+  /// A particle that still holds it has to ask for a new one.
+  bool released = false;
+
   static final Map<(String, TextStyle, double), _Glyph> _cache = {};
 
-  /// More distinct glyphs than this and the cache starts over.
+  /// The cache is meant to hold this many glyphs. With more, the ones
+  /// that are no longer drawn are let go — and only those: a scene that
+  /// draws more different glyphs than this at once (a color or a size per
+  /// particle is a glyph per particle) keeps them all, for laying out and
+  /// drawing every text again on every frame costs far more than the
+  /// memory does.
   static const int _capacity = 256;
 
-  /// Bumped whenever cached glyphs become invalid; particles compare it
-  /// with the value they saw when they took their glyph.
-  static int epoch = 0;
+  /// Counts frames, while the cache is full (see [_trim]): what
+  /// [lastUsed] is measured in.
+  static int clock = 0;
+
+  /// A glyph that has not been drawn for this many ticks of [clock] is
+  /// let go. Two, because a glyph that is drawn in every frame can be two
+  /// ticks behind: drawn before last frame's tick, and not yet in this
+  /// frame.
+  static const int _keptFor = 2;
+
+  /// The frame [clock] last ticked in.
+  static Duration? _frame;
 
   static bool _listeningForFonts = false;
 
@@ -158,12 +192,54 @@ class _Glyph {
     return view?.devicePixelRatio ?? 1.0;
   }
 
+  void _release() {
+    released = true;
+    image.dispose();
+  }
+
   static void _dropAll() {
     for (final glyph in _cache.values) {
-      glyph.image.dispose();
+      glyph._release();
     }
     _cache.clear();
-    epoch++;
+  }
+
+  /// Called while the cache is full, when a painter starts on a frame and
+  /// when a glyph has to be made: ticks [clock] if this is a new frame, and
+  /// lets go of the glyphs that have not been drawn lately.
+  ///
+  /// The clock counts frames, not paints: several `Particles` widgets
+  /// paint in one frame, and the glyphs of the first are as much in use as
+  /// those of the last. Only where there are no frames — a [painter] that
+  /// is made to paint outside one, to record a picture — every paint
+  /// counts. (A particle that is painted by hand outside a frame cannot be
+  /// told from one painted a moment before: until a frame or a painter
+  /// comes along, the cache only grows.)
+  static void _trim({required bool painter}) {
+    final scheduler = SchedulerBinding.instance;
+    final frame = scheduler.currentSystemFrameTimeStamp;
+    if (frame != _frame) {
+      _frame = frame;
+    } else if (!painter || scheduler.schedulerPhase != SchedulerPhase.idle) {
+      // Still the frame that was looked at before: whatever is in the
+      // cache may be drawn in it yet. The cache grows.
+      return;
+    }
+    clock++;
+    final oldest = clock - _keptFor;
+    var unused = false;
+    for (final glyph in _cache.values) {
+      if (glyph.lastUsed < oldest) {
+        unused = true;
+        break;
+      }
+    }
+    if (!unused) return;
+    _cache.removeWhere((_, glyph) {
+      if (glyph.lastUsed >= oldest) return false;
+      glyph._release();
+      return true;
+    });
   }
 
   static _Glyph of(String text, TextStyle style, double ratio) {
@@ -177,7 +253,7 @@ class _Glyph {
     final key = (text, style, ratio);
     final cached = _cache[key];
     if (cached != null) return cached;
-    if (_cache.length >= _capacity) _dropAll();
+    if (_cache.length >= _capacity) _trim(painter: false);
 
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),

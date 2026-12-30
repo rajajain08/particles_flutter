@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart' show internal;
 import 'package:particles_flutter/src/component/particle/particle.dart';
+import 'package:particles_flutter/src/painters/sprite_batch.dart';
 
 /// A circle (or ring) particle — the fastest shape to draw.
 ///
@@ -126,9 +127,23 @@ class CircularParticle extends Particle {
 
   /// Whether the engine may draw this particle from its sprite sheet
   /// instead of calling [paint]: a plain filled circle (with or without a
-  /// glow), not a subclass and not a ring.
+  /// glow), not a subclass and not a ring, and — if it glows — with a halo
+  /// the sheet has a sprite for.
   @internal
-  late final bool isSpriteBatchable = _isPlainCircle && strokeWidth == 0;
+  late final bool isSpriteBatchable =
+      _isPlainCircle && strokeWidth == 0 && _hasHaloSprite;
+
+  /// A halo's look depends on its blur relative to the disc that is
+  /// blurred, which no animation changes; the sheet holds halos for a
+  /// range of those ratios. One outside it — a rim much thinner than the
+  /// circle, or a haze many times its size — is a real blur, per particle.
+  bool get _hasHaloSprite {
+    // Nothing is drawn without a size, whatever the glow.
+    if (!(radius > 0)) return true;
+    if (isSoft) return SpriteSheet.hasGlowFor(glowSigma / radius);
+    return !(glowSigma > 0) ||
+        SpriteSheet.hasGlowFor(glowSigma / (radius * 1.8));
+  }
 
   static final Paint _glowPaint = Particle.sharedPaint();
   static final Paint _strokePaint =

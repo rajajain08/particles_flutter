@@ -415,6 +415,10 @@ class BurstEmitter {
             repeatInterval.inMicroseconds / Duration.microsecondsPerSecond;
       }
     }
+    // The pictures packed for the old emitter's images and emoji serve the
+    // new one: an emitter that is rebuilt every frame would otherwise
+    // never get to draw them as a batch.
+    ImageAtlas.transfer(previous, this);
     previous.dispose();
   }
 

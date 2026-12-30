@@ -316,7 +316,17 @@ class Particles extends StatefulWidget {
   ///
   /// Batched particles are tinted sprites rather than freshly drawn shapes.
   /// They look the same; set this to `false` if you need pixel-identical
-  /// output to drawing each particle individually.
+  /// output to drawing each particle individually. What a sprite cannot
+  /// stand in for is left out of the batch and drawn the ordinary way:
+  /// rings, rectangles more than two and a half times as long as wide,
+  /// confetti with corners rounder than a fifth of its shorter side, glows
+  /// much tighter or much wider than their circle, and everything under a
+  /// blend mode that also acts where a particle is transparent
+  /// ([BlendMode.src], [BlendMode.srcIn], [BlendMode.modulate] and their
+  /// kind).
+  ///
+  /// With `false`, connection lines are drawn as 3.5 drew them: one by
+  /// one, or — when they share a color — in sixteen steps of fading.
   ///
   /// [batchingEnabled] switches it off for the whole app at once.
   final bool batched;

@@ -21,11 +21,14 @@ class SpriteSheet {
   static SpriteSheet get instance => _instance ??= SpriteSheet._build();
   static SpriteSheet? _instance;
 
-  /// Drops the shared sheet so the next use builds a new one. Only tests
-  /// need this.
+  /// Drops the shared sheet so the next use builds a new one: what the
+  /// engine does when memory is short, and tests between themselves.
   static void reset() {
     _instance?.image.dispose();
     _instance = null;
+    // The shader that quads and lines are filled with was made from that
+    // image and holds on to its pixels: it has to go too.
+    _dropSheetShader();
   }
 
   /// The sprite image.
@@ -101,12 +104,13 @@ class SpriteSheet {
   static const int glowLevels = 25;
 
   /// Blur ratio (sigma ÷ radius) of the halo at [level]: 0.125 … 8 in
-  /// quarter-octave steps, so the sprite used is never more than about 4 %
-  /// off the blur asked for.
+  /// quarter-octave steps, so the sprite used is never more than an eighth
+  /// of an octave (about 9 %) off the blur asked for.
   static double glowRatio(int level) => _glowRatios[level];
 
   static final Float64List _glowRatios = Float64List.fromList([
-    for (var i = 0; i < glowLevels; i++) 0.125 * math.pow(2, i / 4).toDouble(),
+    for (var i = 0; i < glowLevels; i++)
+      _leastGlowRatio * math.pow(2, i / 4).toDouble(),
   ]);
 
   /// Radius of the disc inside each halo sprite, in sheet pixels, before
@@ -144,13 +148,31 @@ class SpriteSheet {
     for (var level = 0; level < glowLevels; level++) 1 / _glowDiscRadius(level),
   ]);
 
-  /// The halo level whose blur ratio is nearest to [ratio].
+  /// The halo level whose blur ratio is nearest to [ratio]. Any number
+  /// has an answer: the first level for a ratio that is not a number (a
+  /// halo around a radius of zero), the last for an infinite one.
   static int glowLevelFor(double ratio) {
-    if (ratio <= _glowRatios[0]) return 0;
+    // `!(x > y)` is also true for NaN.
+    if (!(ratio > _leastGlowRatio)) return 0;
+    if (ratio >= _mostGlowRatio) return glowLevels - 1;
     // Ratios grow by a quarter octave per level: invert that, then round.
-    final level = (4 * math.log(ratio / 0.125) / math.ln2).round();
-    return level >= glowLevels ? glowLevels - 1 : level;
+    return (4 * math.log(ratio / _leastGlowRatio) / math.ln2).round();
   }
+
+  /// Blur ratios of the first and of the last halo level.
+  static const double _leastGlowRatio = 0.125, _mostGlowRatio = 8;
+
+  /// Half a step between two halo levels: an eighth of an octave.
+  static final double _glowHalfStep = math.pow(2, 1 / 8).toDouble();
+
+  /// Whether one of the halo sprites is as near to [ratio] as they are to
+  /// one another. A halo that is tighter than the first level or wider
+  /// than the last would be drawn with a blur it did not ask for — a thin
+  /// rim comes out fuzzy — so a particle with such a halo is not drawn
+  /// from the sheet at all.
+  static bool hasGlowFor(double ratio) =>
+      ratio >= _leastGlowRatio / _glowHalfStep &&
+      ratio <= _mostGlowRatio * _glowHalfStep;
 
   // --- Boxes -------------------------------------------------------------
 
@@ -570,6 +592,13 @@ class QuadBatch {
     // The half extents along the rotated axes.
     final ax = halfWidth * cosine, ay = halfWidth * sine;
     final bx = -halfHeight * sine, by = halfHeight * cosine;
+    // One corner that is not a finite number and the canvas draws none of
+    // the quads in the call. A quad whose position, size or angle is not
+    // one, or is too large (see [farthestSquared]), is therefore left out,
+    // as nothing is drawn for a particle like that on its own. With its
+    // center and its half extents within bounds, so is every corner.
+    final reach = x * x + y * y + ax * ax + ay * ay + bx * bx + by * by;
+    if (!(reach < farthestSquared)) return;
     final positions = _positions;
     positions[at] = x - ax - bx; // top left
     positions[at + 1] = y - ay - by;
@@ -710,13 +739,15 @@ final Float64List _identity = Float64List.fromList(const [
 
 final ui.Paint _sheetShaderPaint = ui.Paint();
 ui.Image? _sheetShaderImage;
+ui.ImageShader? _sheetShader;
 
 /// The paint that fills triangles with the sprite sheet: texture
 /// coordinates are sheet pixels.
 ui.Paint _sheetPaint(SpriteSheet sheet) {
   if (!identical(_sheetShaderImage, sheet.image)) {
+    _dropSheetShader();
     _sheetShaderImage = sheet.image;
-    _sheetShaderPaint.shader = ui.ImageShader(
+    _sheetShaderPaint.shader = _sheetShader = ui.ImageShader(
       sheet.image,
       ui.TileMode.clamp,
       ui.TileMode.clamp,
@@ -726,6 +757,29 @@ ui.Paint _sheetPaint(SpriteSheet sheet) {
   }
   return _sheetShaderPaint;
 }
+
+/// Lets go of the shader [_sheetPaint] made, so that the next call makes
+/// one for the sheet there is then. Pictures already recorded keep the old
+/// one alive for as long as they need it.
+void _dropSheetShader() {
+  _sheetShaderPaint.shader = null;
+  _sheetShader?.dispose();
+  _sheetShader = null;
+  _sheetShaderImage = null;
+}
+
+/// The square of the farthest from the origin of the canvas, in logical
+/// pixels, that anything in a batch may be.
+///
+/// One sprite or one corner at a position that is not a finite number, and
+/// the canvas draws none of the batch it is in, or nothing of what follows
+/// it. Positions are handed over in 32 bits, where a number that is nothing
+/// special as a `double` is already infinite; so a batch leaves out
+/// whatever is this far away — where it could not show anyway — and with
+/// it what is infinitely far away or nowhere: compare with
+/// `!(distanceSquared < farthestSquared)`, which is also true for a
+/// distance that is not a number.
+const double farthestSquared = 1e30;
 
 /// The corner order of [count] quads as two triangles each.
 Uint16List _quadIndices(int count) {

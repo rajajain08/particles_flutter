@@ -47,6 +47,11 @@ Measured with the benchmark app in the repository (profile mode, Apple M4 Pro, m
 - A particle recycled at the edge showed the color, size and opacity of its old life for one frame.
 - Burst particles lost the `rotation` their factory gave them (hearts and emoji popped by a controller were all upright).
 - `RadialBurst` with `particleCount: 1` always fired to the right.
+- Batched drawing, where it did not look like drawing one by one: long thin rectangles (rain streaks) had jagged sides, confetti with a large `cornerRadius` came out as barely rounded squares, a glow much tighter than its circle came out wide, and blend modes that act on transparent pixels (`src`, `srcIn`, `modulate`, …) darkened what lay under a sprite's corners. Such particles are now left out of the batch and drawn the ordinary way.
+- A circle of radius 0 with a glow threw while painting — `ParticleEffect.fire(scale: 0)` did — and what a failed paint left behind was drawn by the next `Particles` widget.
+- One particle at a position that is not a number emptied the batch it was in.
+- More than 256 different pieces of text on screen (a color or size per particle) had every one of them laid out and drawn again on every frame.
+- Colors outside sRGB (display P3) were batched without being converted.
 - A running effect ignored some option changes: a `wind` turned round to the same strength (`62.5` to `-62.5`) left snow, rain and petals drifting the old way.
 - `ParticleEffect.fire`, `.embers` and the stream of `.hearts` showed nothing when they were built `paused`. They now show a still scene, which is what `paused: MediaQuery.disableAnimationsOf(context)` is after.
 - Particles put into a running list in the place of others — the list cleared and filled again, an entry replaced — were left in the top-left corner instead of being scattered like added ones.

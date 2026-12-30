@@ -50,7 +50,8 @@ class ConfettiParticle extends Particle {
     super.startOpacity,
     super.endOpacity,
     super.opacityCurve,
-  }) : path = null;
+  })  : path = null,
+        hasRoundedSprite = cornerRadius * 16 > _shorter(width, height);
 
   /// Creates a piece cut to [path] instead of a rectangle: star and heart
   /// confetti, falling petals, autumn leaves.
@@ -89,7 +90,8 @@ class ConfettiParticle extends Particle {
     super.opacityCurve,
   })  : width = 0,
         height = 0,
-        cornerRadius = 0;
+        cornerRadius = 0,
+        hasRoundedSprite = false;
 
   /// The shape of a piece made with [ConfettiParticle.shape]; `null` for a
   /// rectangular piece.
@@ -115,10 +117,34 @@ class ConfettiParticle extends Particle {
   final double cornerRadius;
 
   /// Whether the engine may draw this piece as a quad in a batch instead of
-  /// calling [paint]: a rectangular piece of the plain class.
+  /// calling [paint]: a rectangular piece of the plain class, with corners
+  /// no rounder than a sprite can show.
+  ///
+  /// The batch has two sprites for a piece: a square one and one whose
+  /// corners are rounded by an eighth of its side (a 1 px radius on an 8 px
+  /// piece). A [cornerRadius] of up to a fifth of the shorter side is close
+  /// enough to that; a rounder piece — a pill, a disc — paints itself.
   @internal
   late final bool isSpriteBatchable =
-      runtimeType == ConfettiParticle && path == null;
+      runtimeType == ConfettiParticle && path == null && _cornersFitSprite;
+
+  bool get _cornersFitSprite {
+    final shorter = _shorter(width, height);
+    // No corners to speak of, or no piece (the batch leaves it out).
+    if (!(cornerRadius > 0) || !(shorter > 0)) return true;
+    return cornerRadius * 5 <= shorter;
+  }
+
+  /// Whether the batch draws this piece from the round-cornered sprite
+  /// rather than the square one: whichever is nearer to [cornerRadius].
+  /// (Read for every piece in every frame, so it is worked out once.)
+  @internal
+  final bool hasRoundedSprite;
+
+  static double _shorter(double width, double height) {
+    final w = width.abs(), h = height.abs();
+    return w < h ? w : h;
+  }
 
   /// How far the piece is through its flip right now: `1` and `-1` are
   /// face-on (front and back), `0` is edge-on.

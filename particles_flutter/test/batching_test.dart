@@ -610,8 +610,10 @@ void quadTests() {
       particles: [
         for (var i = 0; i < 40; i++)
           RectangularParticle(
+            // Big both ways: a long thin one is left out of the batch for
+            // its shape, whatever its size.
             width: i == 20 ? 300 : 6,
-            height: 6,
+            height: i == 20 ? 260 : 6,
             color: Colors.white,
             velocity: Offset.zero,
             startPosition: Offset(10.0 + i * 8, 40),

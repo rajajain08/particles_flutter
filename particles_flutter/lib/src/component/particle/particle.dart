@@ -171,7 +171,8 @@ abstract class Particle {
   /// Whether the particle keeps turning to face the way it is moving: its
   /// top (the tip of a triangle, the short end of a tall rectangle) points
   /// along its velocity. Rain streaks, comets, arrows, birds and fish want
-  /// this; it replaces [rotationSpeed] while the particle is moving.
+  /// this. It takes the place of [rotationSpeed], which such a particle
+  /// ignores; standing still, it keeps the heading it had.
   final bool alignToVelocity;
 
   /// A point this particle is drawn to, or `null` (the default) for none.
@@ -324,6 +325,7 @@ abstract class Particle {
           alpha: _currentColor.a * (_currentOpacity < 0 ? 0 : _currentOpacity));
 
   /// [paintColor] packed as 32-bit ARGB, for the engine's batched drawing.
+  /// The packed color is sRGB, whatever color space [currentColor] is in.
   ///
   /// It is asked for every frame and most particles never change color, so
   /// the last answer is kept with what it was computed from.
@@ -333,10 +335,7 @@ abstract class Particle {
     final o = _currentOpacity;
     if (identical(c, _packedColor) && o == _packedOpacity) return _packed;
     final a = o >= 1.0 ? c.a : (o <= 0 ? 0.0 : c.a * o);
-    final argb = (_channel(a) << 24) |
-        (_channel(c.r) << 16) |
-        (_channel(c.g) << 8) |
-        _channel(c.b);
+    final argb = (_channel(a) << 24) | rgbOf(c);
     _packedColor = c;
     _packedOpacity = o;
     return _packed = argb;
@@ -355,13 +354,25 @@ abstract class Particle {
     return o >= 1.0 ? a : (o <= 0 ? 0.0 : a * o);
   }
 
+  // `!(x > 0)` is also true for NaN, which has no integer to turn into.
   static int _channel(double value) =>
-      value <= 0 ? 0 : (value >= 1 ? 255 : (value * 255.0 + 0.5).toInt());
+      !(value > 0) ? 0 : (value >= 1 ? 255 : (value * 255.0 + 0.5).toInt());
 
-  /// The red, green and blue of [color] as `0xRRGGBB`.
+  /// The red, green and blue of [color] as `0xRRGGBB`, in sRGB.
+  ///
+  /// A batch has no color space to give its colors: they are taken for
+  /// sRGB. A color in another space (Display P3) is therefore converted
+  /// the way the canvas converts the color of a paint, and what sRGB
+  /// cannot show is clamped. (To extended sRGB, which keeps what lies
+  /// outside the gamut for [_channel] to clamp; converting straight to
+  /// sRGB clamps the components without converting them.)
   @internal
-  static int rgbOf(Color color) =>
-      (_channel(color.r) << 16) | (_channel(color.g) << 8) | _channel(color.b);
+  static int rgbOf(Color color) {
+    final c = color.colorSpace == ColorSpace.sRGB
+        ? color
+        : color.withValues(colorSpace: ColorSpace.extendedSRGB);
+    return (_channel(c.r) << 16) | (_channel(c.g) << 8) | _channel(c.b);
+  }
 
   /// How far through its [lifetime] the particle is, from `0.0` to `1.0`.
   /// Always `0.0` for particles without a lifetime.

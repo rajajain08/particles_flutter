@@ -71,6 +71,12 @@ List<Particle> _stamps(ui.Image Function(int i) image, int count,
         )..rotation = i * 0.3,
     ];
 
+/// What [atlas] answers when the paint in progress asks for [images],
+/// which it is told have a transparent edge (so that it need not look).
+List<int> _cells(ImageAtlas atlas, List<ui.Image> images) => [
+      for (final image in images) atlas.cellOf(image, clearEdged: true),
+    ];
+
 /// An image particle joins a batch once the outermost pixels of its image
 /// have been read back and found transparent. That takes real time.
 Future<void> _letEdgesBeRead(WidgetTester tester) async {
@@ -380,6 +386,48 @@ void main() {
     expect(drawing(paintCalls(tester)), [#drawVertices]);
   });
 
+  testWidgets('an emitter that is rebuilt on every frame still gets its batch',
+      (tester) async {
+    final controller = BurstEmitterController();
+    // The emitter is made in build, as the README allows: a new object
+    // every time the parent rebuilds, which here is every frame.
+    Widget scene(int frame) => host(Particles(
+          key: const ValueKey('scene'),
+          particles: const [],
+          burstEmitters: [
+            BurstEmitter(
+              controller: controller,
+              particleCount: 60,
+              particleFactory: (i, _) => TextParticle(
+                text: const ['x', 'y', 'z'][i % 3],
+                fontSize: 14,
+                velocity: Offset.zero,
+                lifetime: 5,
+              ),
+            ),
+          ],
+        ));
+    await tester.pumpWidget(scene(0));
+    controller.trigger();
+    const frameTime = Duration(milliseconds: 16);
+    BurstEmitter emitter() =>
+        tester.widget<Particles>(find.byType(Particles)).burstEmitters.single;
+    await tester.pumpWidget(scene(1), duration: frameTime);
+    await tester.pumpWidget(scene(2), duration: frameTime);
+    final first = emitter();
+    final atlas = ImageAtlas.of(first);
+    for (var frame = 3; frame <= 12; frame++) {
+      // One frame, one rebuild, one new emitter: no emitter is painted
+      // twice, so an atlas that started over with each would never have
+      // seen an image often enough to take it in.
+      await tester.pumpWidget(scene(frame), duration: frameTime);
+      expect(emitter(), isNot(same(first)));
+      expect(identical(ImageAtlas.of(emitter()), atlas), isTrue,
+          reason: 'the atlas went on to the new emitter (frame $frame)');
+    }
+    expect(drawing(paintCalls(tester)), [#drawVertices]);
+  });
+
   testWidgets('ParticleEffect.emoji is one draw call', (tester) async {
     await tester.pumpWidget(host(const ParticleEffect.emoji(
       emojis: ['a', 'b', 'c'],
@@ -407,10 +455,14 @@ void main() {
       });
       final owner = Object();
       addTearDown(() => ImageAtlas.release(owner));
-      final atlas = ImageAtlas.of(owner)..stamp = 1;
-      final cells = [for (final image in images) atlas.cellOf(image)];
+      final atlas = ImageAtlas.of(owner)..beginPaint(1);
+      // New in this paint: they may be gone by the next.
+      expect(_cells(atlas, images), everyElement(lessThan(0)));
+      expect(atlas.length, 0);
+      atlas.beginPaint(2);
+      final cells = _cells(atlas, images);
       expect(cells, [0, 1, 2, 3, 4]);
-      expect([for (final image in images) atlas.cellOf(image)], cells);
+      expect(_cells(atlas, images), cells);
       expect(atlas.length, 5);
       for (var i = 0; i < 5; i++) {
         // A pixel of transparent border all round.
@@ -433,16 +485,20 @@ void main() {
       final image = _picture(20, 20, const Color(0xFF40C4FF));
       addTearDown(image.dispose);
       final owner = Object();
-      final atlas = ImageAtlas.of(owner)..stamp = 1;
-      expect(atlas.cellOf(image), 0);
+      final atlas = ImageAtlas.of(owner)..beginPaint(1);
+      _cells(atlas, [image]);
+      atlas.beginPaint(2);
+      expect(_cells(atlas, [image]), [0]);
       expect(identical(ImageAtlas.of(owner), atlas), isTrue);
       ImageAtlas.release(owner);
       expect(atlas.length, 0);
       // The image itself is the caller's, and is still good.
       expect(image.debugDisposed, isFalse);
-      final next = ImageAtlas.of(owner)..stamp = 2;
+      final next = ImageAtlas.of(owner)..beginPaint(3);
       expect(identical(next, atlas), isFalse);
-      expect(next.cellOf(image), 0);
+      _cells(next, [image]);
+      next.beginPaint(4);
+      expect(_cells(next, [image]), [0]);
       ImageAtlas.release(owner);
       ImageAtlas.release(Object()); // nothing to release: no error
     });
@@ -461,28 +517,27 @@ void main() {
       });
       final owner = Object();
       addTearDown(() => ImageAtlas.release(owner));
-      final atlas = ImageAtlas.of(owner)..stamp = 1;
-      for (var i = 0; i < 8; i++) {
-        expect(atlas.cellOf(images[i]), i);
-      }
+      final atlas = ImageAtlas.of(owner)..beginPaint(1);
+      _cells(atlas, images.sublist(0, 9));
+      atlas.beginPaint(2);
+      expect(_cells(atlas, images.sublist(0, 8)), [0, 1, 2, 3, 4, 5, 6, 7]);
       // All eight are in use in this paint: the ninth has to wait.
       final layout = atlas.layout;
-      expect(atlas.cellOf(images[8]), lessThan(0));
+      expect(_cells(atlas, [images[8]]), [lessThan(0)]);
       expect(atlas.layout, layout, reason: 'nothing moved');
       expect(atlas.length, 8);
+      // A tenth turns up.
+      expect(_cells(atlas, [images[9]]), [lessThan(0)]);
 
-      // A later paint that only draws two of them, then a new one: the
+      // A later paint that only draws two of them, then the new one: the
       // six that were not asked for go, and the cells move.
-      atlas.stamp = 2;
-      expect(atlas.cellOf(images[3]), 3);
-      expect(atlas.cellOf(images[5]), 5);
-      expect(atlas.cellOf(images[9]), 2);
+      atlas.beginPaint(3);
+      expect(_cells(atlas, [images[3], images[5], images[9]]), [3, 5, 2]);
       expect(atlas.layout, isNot(layout));
       expect(atlas.length, 3);
-      expect(atlas.cellOf(images[3]), 0);
-      expect(atlas.cellOf(images[5]), 1);
+      expect(_cells(atlas, [images[3], images[5]]), [0, 1]);
       // The one that was turned away is welcome now.
-      expect(atlas.cellOf(images[8]), 3);
+      expect(_cells(atlas, [images[8]]), [3]);
     });
 
     testWidgets('a scene with more images than fit still draws them all',
@@ -552,10 +607,10 @@ void main() {
       }
       await tester.pump(const Duration(milliseconds: 16));
       paintCalls(tester);
-      expect(ImageAtlas.of(particles).length, 8,
-          reason: 'the first eight made room for the second eight');
       await _letEdgesBeRead(tester);
       expect(drawing(paintCalls(tester)), [#drawVertices]);
+      expect(ImageAtlas.of(particles).length, 8,
+          reason: 'the first eight made room for the second eight');
     });
   });
 }

@@ -54,6 +54,27 @@ ui.Image _picture() {
         -90 + rng.nextDouble() * (_size.height + 180),
       );
   double turn() => rng.nextDouble() * 6.3;
+  // Shapes a sprite can show, so that all of them stay in their batch: a
+  // halo neither much tighter nor much wider than its circle, a rectangle
+  // that is no streak, corners no rounder than a fifth of a side.
+  CircularParticle glowing(double radius, {required bool scaled}) =>
+      CircularParticle(
+        radius: radius,
+        glowSigma: radius * (0.4 + rng.nextDouble() * 0.9),
+        color: Colors.white,
+        velocity: Offset.zero,
+        startPosition: anywhere(),
+        lifetime: scaled ? 1000 : null,
+        startScale: scaled ? 0.5 + rng.nextDouble() * 2 : 1,
+        endScale: 1,
+      );
+  RectangularParticle oblong(double width) => RectangularParticle(
+        width: width,
+        height: width * (0.45 + rng.nextDouble() * 1.7),
+        color: const Color(0xFF69F0AE),
+        velocity: Offset.zero,
+        startPosition: anywhere(),
+      );
   final particles = <Particle>[
     // Sprites: plain, glowing and soft circles.
     for (var i = 0; i < 80; i++)
@@ -65,30 +86,25 @@ ui.Image _picture() {
           velocity: Offset.zero,
           startPosition: anywhere(),
         )
-      else
+      else if (i.isEven)
         CircularParticle(
           radius: 0.5 + rng.nextDouble() * 9,
-          glowSigma: i.isEven ? 0 : 1 + rng.nextDouble() * 12,
           color: Colors.white,
           velocity: Offset.zero,
           startPosition: anywhere(),
           lifetime: 1000,
           startScale: 0.5 + rng.nextDouble() * 2,
           endScale: 1,
-        ),
+        )
+      else
+        glowing(0.5 + rng.nextDouble() * 9, scaled: true),
     // Quads: rectangles, confetti and the circles among them.
     for (var i = 0; i < 90; i++)
       if (i % 3 == 0)
-        RectangularParticle(
-          width: 2 + rng.nextDouble() * 40,
-          height: 2 + rng.nextDouble() * 40,
-          color: const Color(0xFF69F0AE),
-          velocity: Offset.zero,
-          startPosition: anywhere(),
-        )..rotation = turn()
+        oblong(2 + rng.nextDouble() * 40)..rotation = turn()
       else if (i % 3 == 1)
         ConfettiParticle(
-          width: 4 + rng.nextDouble() * 20,
+          width: 5 + rng.nextDouble() * 20,
           height: 6 + rng.nextDouble() * 20,
           color: const Color(0xFFFF4081),
           velocity: Offset.zero,
@@ -97,13 +113,7 @@ ui.Image _picture() {
           flipPhase: turn(),
         )..rotation = turn()
       else
-        CircularParticle(
-          radius: 1 + rng.nextDouble() * 6,
-          glowSigma: rng.nextDouble() * 8,
-          color: Colors.white,
-          velocity: Offset.zero,
-          startPosition: anywhere(),
-        ),
+        glowing(1 + rng.nextDouble() * 6, scaled: false),
     // Something that paints itself, to end the run.
     TriangularParticle(
       width: 6,
@@ -242,9 +252,14 @@ void main() {
     for (final seed in [1, 2, 3]) {
       final scene = _scene(seed, image);
       // Image particles are batched once the edge of their image has been
-      // read back, which a first paint asks for and which takes real time.
-      _paint(ParticlePainter(
-          particles: scene.particles, lines: scene.lines, devicePixelRatio: 1));
+      // read back, which the second paint that draws it asks for and which
+      // takes real time.
+      for (var i = 0; i < 2; i++) {
+        _paint(ParticlePainter(
+            particles: scene.particles,
+            lines: scene.lines,
+            devicePixelRatio: 1));
+      }
       await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 200)));
       Widget stage({required bool clipped}) => ClipRect(

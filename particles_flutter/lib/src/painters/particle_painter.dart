@@ -51,6 +51,12 @@ class ParticlePainter extends CustomPainter {
   /// Whether long runs of simple particles (plain circles, rectangles,
   /// confetti, images and text) and the lines of a network go to the
   /// canvas in a few big draw calls instead of one by one.
+  ///
+  /// Without it every particle paints itself. Lines are stroked one by
+  /// one, except that 24 or more lines of one color are still handed over
+  /// in groups — one `drawRawPoints` call per step of their fade, sixteen
+  /// at most — as they were before there were batches (see
+  /// [_paintLinesBatched]).
   final bool batched;
 
   /// Whether whatever is drawn outside the canvas is clipped away
@@ -64,6 +70,10 @@ class ParticlePainter extends CustomPainter {
   final double devicePixelRatio;
 
   /// How everything this painter draws is blended onto the canvas.
+  ///
+  /// Under a mode that does something where the source is transparent
+  /// (`clear`, `src`, `srcIn`, `dstIn`, `srcOut`, `dstATop`, `modulate`)
+  /// nothing is batched: see [_batchesUnder].
   final BlendMode blendMode;
 
   /// Called every time the painter is asked to paint: how the engine knows
@@ -88,6 +98,29 @@ class ParticlePainter extends CustomPainter {
   bool _culling = false;
   double _right = 0, _bottom = 0;
 
+  /// Whether a batch looks like the particles drawn one by one under
+  /// [mode].
+  ///
+  /// A sprite is a whole quad whose shape is in its alpha, where a circle
+  /// or a rectangle drawn on its own touches only the pixels it covers.
+  /// That is the same picture as long as a transparent pixel leaves the
+  /// canvas as it was, which most blend modes see to. These do not: they
+  /// erase, or replace, what lies under the transparent corners of every
+  /// sprite.
+  static bool _batchesUnder(BlendMode mode) => !(mode == BlendMode.clear ||
+      mode == BlendMode.src ||
+      mode == BlendMode.srcIn ||
+      mode == BlendMode.dstIn ||
+      mode == BlendMode.srcOut ||
+      mode == BlendMode.dstATop ||
+      mode == BlendMode.modulate);
+
+  late final bool _blendBatches = _batchesUnder(blendMode);
+
+  /// Whether this paint batches at all: asked for, not switched off, and
+  /// the same picture under [blendMode].
+  bool _batching = false;
+
   @override
   void paint(Canvas canvas, Size size) {
     // Particles have always been handed a zero size (the canvas used to be
@@ -99,29 +132,39 @@ class ParticlePainter extends CustomPainter {
     _culling = clipped && size.isFinite && !size.isEmpty;
     _right = size.width;
     _bottom = size.height;
+    _batching = batched && batchingEnabled && _blendBatches;
+    // Every painter fills the same batches. One whose paint ended in an
+    // exception (thrown by a particle of the user's own, say) may have
+    // left something in them, and that must not turn up in this picture.
+    _sprites.length = 0;
+    _quads.clear();
+    _lineQuads.length = 0;
+    TextParticle.paintBegins();
     Particle.useBlendMode(blendMode);
-
-    // Trails drawn first (behind particles)
-    for (int i = 0; i < particles.length; i++) {
-      final p = particles[i];
-      if (p.trailEnabled && p.trailCount > 1) {
-        _paintTrail(canvas, p, size);
+    try {
+      // Trails drawn first (behind particles)
+      for (int i = 0; i < particles.length; i++) {
+        final p = particles[i];
+        if (p.trailEnabled && p.trailCount > 1) {
+          _paintTrail(canvas, p, size);
+        }
       }
+
+      _paintParticles(canvas, particles, size, particles, burst: false);
+
+      // Render burst particles — skip expired ones (dead-slot pattern)
+      for (final burst in burstEmitters) {
+        _paintParticles(canvas, burst.particles, size, burst, burst: true);
+      }
+
+      final int active = activeLineCount();
+      final int count = active < 0 ? lines.length : active;
+      _paintLines(canvas, count, legacySize);
+    } finally {
+      // Leave the shared paints as other painters (and custom particles
+      // painted by hand) expect to find them, whatever happened.
+      Particle.useBlendMode(BlendMode.srcOver);
     }
-
-    _paintParticles(canvas, particles, size, particles, burst: false);
-
-    // Render burst particles — skip expired ones (dead-slot pattern)
-    for (final burst in burstEmitters) {
-      _paintParticles(canvas, burst.particles, size, burst, burst: true);
-    }
-
-    final int active = activeLineCount();
-    final int count = active < 0 ? lines.length : active;
-    _paintLines(canvas, count, legacySize);
-    // Leave the shared paints as other painters (and custom particles
-    // painted by hand) expect to find them.
-    Particle.useBlendMode(BlendMode.srcOver);
   }
 
   /// Counts calls of [paint]: how an [ImageAtlas] tells the images this
@@ -163,6 +206,13 @@ class ParticlePainter extends CustomPainter {
   ///
   /// For a [burst] pool, expired particles are skipped and each particle's
   /// trail is drawn here too (the main list's trails were drawn earlier).
+  /// One by one, a burst particle's trail lies under that particle and
+  /// over the ones before it. In a batch the particles reach the canvas
+  /// together, when the batch is full or the run ends, and their trails
+  /// before that, as the run is walked: all the trails of a run lie under
+  /// all its particles. That is on purpose — a trail between two sprites
+  /// would cut every batch in two — and it is how the main list has always
+  /// been drawn.
   ///
   /// [owner] is what the list belongs to for as long as it is drawn — the
   /// engine's own list, or a burst emitter (whose list can be a new object
@@ -176,8 +226,7 @@ class ParticlePainter extends CustomPainter {
   }) {
     const legacySize = Size.zero;
     final int count = list.length;
-    final bool batching =
-        batched && batchingEnabled && count >= spriteThreshold;
+    final bool batching = _batching && count >= spriteThreshold;
     int i = 0;
     while (i < count) {
       final p = list[i];
@@ -299,11 +348,16 @@ class ParticlePainter extends CustomPainter {
       if (p is CircularParticle) {
         if (!p.isSpriteBatchable) break;
         if (burst && p.trailEnabled && p.trailCount > 1) {
+          // Under every sprite of this run: see _paintParticles.
           _paintTrail(canvas, p, size);
         }
+        if (p.currentOpacity <= 0) continue;
         final double scale = p.currentScale.abs();
-        if (p.currentOpacity <= 0 || scale == 0) continue;
         final double radius = p.radius * scale;
+        // Nothing to draw without a size: a scale or a radius of zero, a
+        // negative radius, or one that is not a number. (A halo around
+        // nothing has no blur ratio to pick a sprite by, either.)
+        if (!(radius > 0)) continue;
         if (radius > maxRadius) {
           sprites
             ..length = n
@@ -315,6 +369,10 @@ class ParticlePainter extends CustomPainter {
         }
         final position = p.position;
         final double x = position.dx, y = position.dy;
+        // A sprite at a position that is not a finite number (or is one
+        // only as a double) is not drawn, and neither are the ones after
+        // it in the same call: leave it out.
+        if (!(x * x + y * y < farthestSquared)) continue;
         final double sigma = p.glowSigma * scale;
         if (culling) {
           // No less than what the sprites cover: see SpriteSheet for the
@@ -394,6 +452,7 @@ class ParticlePainter extends CustomPainter {
         quadding = true;
       }
       if (burst && p.trailEnabled && p.trailCount > 1) {
+        // Under every quad of this run: see _paintParticles.
         _paintTrail(canvas, p, size);
       }
       final double scale = p.currentScale.abs();
@@ -407,12 +466,14 @@ class ParticlePainter extends CustomPainter {
         width = p.width * scale;
         height = shown * scale;
         back = flip < 0;
-        rounded = p.cornerRadius > 0;
+        rounded = p.hasRoundedSprite;
       } else {
         final box = p as RectangularParticle;
         width = box.width.abs() * scale;
         height = box.height.abs() * scale;
       }
+      // No width or no height: nothing to draw.
+      if (!(width != 0 && height > 0)) continue;
       if (width > maxSide || height > maxSide) {
         quads.flush(canvas, sheet);
         p.paint(canvas, Size.zero);
@@ -497,7 +558,7 @@ class ParticlePainter extends CustomPainter {
     Object owner, {
     required bool burst,
   }) {
-    final atlas = ImageAtlas.of(owner)..stamp = _paintStamp;
+    final atlas = ImageAtlas.of(owner)..beginPaint(_paintStamp);
     final quads = _quads..blendMode = blendMode;
     final bool culling = _culling;
     final double right = _right, bottom = _bottom;
@@ -527,6 +588,7 @@ class ParticlePainter extends CustomPainter {
       }
       if (burst && k > trailed) {
         trailed = k;
+        // Under every quad of this run: see _paintParticles.
         if (p.trailEnabled && p.trailCount > 1) _paintTrail(canvas, p, size);
       }
       // Signed: a negative scale turns the picture upside down, as
@@ -574,7 +636,9 @@ class ParticlePainter extends CustomPainter {
         }
       }
 
-      final int cell = atlas.cellOf(image);
+      // Text always has a margin; whether an image has a transparent edge
+      // the atlas has to find out.
+      final int cell = atlas.cellOf(image, clearEdged: text);
       if (atlas.layout != layout) {
         // Making room for this image moved the others: what is waiting in
         // the batch points at their old places. Take it from the first
@@ -584,14 +648,10 @@ class ParticlePainter extends CustomPainter {
         k = pending;
         continue;
       }
-      // An image whose outermost pixels are transparent looks the same
-      // from the atlas, with its transparent border, as on its own. One
-      // that is opaque up to its edge would not: drawImageRect gives it an
-      // anti-aliased edge, the atlas a filtered (or, unfiltered, a jagged)
-      // one. Text always has a margin.
-      if (cell < 0 || !(text || atlas.hasClearEdge(cell))) {
-        // Not in the atlas (too big, or no room), or not the same picture
-        // from it: the ordinary way, in order.
+      if (cell < 0) {
+        // Not in the atlas — new, too big, opaque up to its edge (which
+        // would not look the same from it), or no room: the ordinary way,
+        // in order.
         _flushImages(canvas, list, pending, k, atlas,
             smooth: smooth, burst: burst);
         p.paint(canvas, Size.zero);
@@ -621,7 +681,8 @@ class ParticlePainter extends CustomPainter {
         height / 2 * (pixelsHigh + 2 * ImageAtlas.border) / pixelsHigh,
         angle == 0 ? 1 : math.cos(angle),
         angle == 0 ? 0 : math.sin(angle),
-        ((alpha <= 0
+        // `!(alpha > 0)` is also true for an alpha that is not a number.
+        ((!(alpha > 0)
                     ? 0
                     : (alpha >= 1 ? 255 : (alpha * 255.0 + 0.5).toInt())) <<
                 24) |
@@ -670,12 +731,16 @@ class ParticlePainter extends CustomPainter {
     if (count == 0) return;
     if (count >= _batchThreshold) {
       final style = lines[0].style;
-      if (batched && batchingEnabled) {
+      if (_batching) {
         _paintLineQuads(canvas, count, style);
         return;
       }
-      // Lines can be batched when they all share one color: either the
-      // style names it, or every line borrows the same particle color.
+      // Not batched (`batched: false`, batching switched off, or a blend
+      // mode a batch cannot be drawn under). Lines that all share one
+      // color — the style names it, or every line borrows the same
+      // particle color — are still not stroked one by one: they go to the
+      // canvas grouped by fade step, as they did before there were
+      // batches.
       Color? shared = style.color;
       if (shared == null) {
         shared = lines[0].endpointColor;
@@ -736,8 +801,14 @@ class ParticlePainter extends CustomPainter {
       final double lengthSquared = dx * dx + dy * dy;
       // Two particles on one spot: a stroke without caps has nothing to
       // show there either. Nor is there a line to or from a position that
-      // is not a number, and one such corner would void the whole batch.
-      if (!(lengthSquared > 0 && lengthSquared < double.infinity)) continue;
+      // is not a number, or too far away to be one in the 32 bits a corner
+      // is stored in: one such corner would void the whole batch. (With
+      // one end and the length within bounds, so is the other end.)
+      if (!(lengthSquared > 0 &&
+          lengthSquared < farthestSquared &&
+          ax * ax + ay * ay < farthestSquared)) {
+        continue;
+      }
       if (culling &&
           ((ax < left && zx < left) ||
               (ax > right && zx > right) ||
@@ -766,7 +837,8 @@ class ParticlePainter extends CustomPainter {
         alpha = f > 0 ? (f < 1 ? alpha * f : alpha) : 0;
       }
       alpha *= coverage;
-      final int argb = ((alpha <= 0
+      // `!(alpha > 0)` is also true for an alpha that is not a number.
+      final int argb = ((!(alpha > 0)
                   ? 0
                   : (alpha >= 1 ? 255 : (alpha * 255.0 + 0.5).toInt())) <<
               24) |
@@ -800,6 +872,11 @@ class ParticlePainter extends CustomPainter {
   /// Draws [count] same-colored lines in at most [_fadeSteps] draw calls
   /// instead of one call per line: lines are grouped by how faded they are
   /// and each group goes to the canvas as a single list of segments.
+  ///
+  /// This is how 24 or more lines of one color are drawn whenever they are
+  /// not a batch of quads — with `batched: false` too: the strokes are
+  /// real, anti-aliased by the canvas, but the fade is in sixteen steps
+  /// and not line by line.
   void _paintLinesBatched(
     Canvas canvas,
     int count,

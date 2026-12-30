@@ -2707,6 +2707,9 @@ class _ParticleEffectState extends State<ParticleEffect> {
     return ConfettiParticle(
       width: _between(6, 10) * s,
       height: _between(9, 15) * s,
+      // In proportion: small pieces keep the same, barely rounded corners
+      // (and stay cheap to draw, as one batch).
+      cornerRadius: s < 1 ? s : 1,
       color: color,
       velocity: Offset.zero,
       rotationSpeed: _rng.nextBool() ? spin : -spin,

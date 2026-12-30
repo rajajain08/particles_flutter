@@ -11,6 +11,18 @@ import 'dart:ui' as ui;
 /// which shows a little more than the image samples nothing but
 /// transparency around it, as drawing the image on its own does.
 ///
+/// An image is not copied the moment it is first drawn. It has to be drawn
+/// in two paints in a row first (a scene that makes a new image for every
+/// frame would otherwise fill the atlas with images nobody draws again),
+/// and its outermost pixels have to be transparent, which takes a moment
+/// to find out: with the atlas's transparent border around it such an
+/// image looks the same from the atlas as it does on its own, at any size
+/// and angle. One that is opaque up to its edge does not — `drawImageRect`
+/// gives it an anti-aliased edge, the atlas a filtered (or, unfiltered, a
+/// jagged) one — so it is never drawn from the atlas and takes no room in
+/// it. Until an image is in the atlas, and if it never gets there, the
+/// particles that draw it paint themselves.
+///
 /// Internal to the engine.
 class ImageAtlas {
   ImageAtlas._();
@@ -29,12 +41,31 @@ class ImageAtlas {
     _atlases[owner] = null;
   }
 
+  /// Hands the atlas of [from], if it has one, over to [to], which takes
+  /// its place — a burst emitter built anew by every `build`, say: its
+  /// images are the ones its predecessor drew, and need not be copied and
+  /// looked at all over again. An atlas [to] already had is let go of.
+  static void transfer(Object from, Object to) {
+    if (identical(from, to)) return;
+    final atlas = _atlases[from];
+    if (atlas == null) return;
+    _atlases[from] = null;
+    _atlases[to]?._dispose();
+    _atlases[to] = atlas;
+  }
+
   void _dispose() {
     for (final source in _sources) {
-      source.image.dispose();
+      source.image?.dispose();
+    }
+    for (final source in _waiting.values) {
+      source.image?.dispose();
     }
     _sources.clear();
+    _waiting.clear();
     _cellOf.clear();
+    _seenNow.clear();
+    _seenBefore.clear();
     _dropPaints();
     _image?.dispose();
     _image = null;
@@ -56,33 +87,39 @@ class ImageAtlas {
   /// The transparent border around each copy, in pixels.
   static const int border = 1;
 
-  /// Where each image went: its cell number, [_noRoom] or [_unfit].
+  /// Where each image went: its cell number, or [_notYet] for one that is
+  /// in [_waiting]. An image seen for the first time is in neither (see
+  /// [_seenNow]).
   final Map<ui.Image, int> _cellOf = HashMap<ui.Image, int>.identity();
 
-  /// Turned away because every image in the atlas was in use. Asked again
-  /// after a while ([_retryAt]).
-  static const int _noRoom = -1;
+  /// What [cellOf] answers for an image that is not in the atlas: not yet,
+  /// or not ever.
+  static const int _notYet = -1;
 
-  /// Turned away for good: too large, or not sRGB.
-  static const int _unfit = -2;
+  /// The images that have been drawn in two paints in a row but are not in
+  /// the atlas: their edge is still being read, they are waiting for room,
+  /// or they have been turned away for good (too large, not sRGB, opaque
+  /// up to the edge).
+  final Map<ui.Image, _Source> _waiting = HashMap<ui.Image, _Source>.identity();
 
-  /// The [stamp] from which images that found no room may try again; `0`
-  /// when none is waiting.
-  int _retryAt = 0;
+  /// The images that were asked for for the first time in this paint and
+  /// in the one before it. One that is asked for in both is taken in.
+  Set<ui.Image> _seenNow = HashSet<ui.Image>.identity();
+  Set<ui.Image> _seenBefore = HashSet<ui.Image>.identity();
 
   /// How many paints an image that found no room waits before it asks
-  /// again: about a second.
-  static const int _retryAfter = 120;
-
-  /// More images than this that were turned away are not remembered: a
-  /// scene that keeps making new ones would otherwise be kept alive here.
-  static const int _maxTurnedAway = 256;
+  /// again, and how many paints an image can go undrawn before the atlas
+  /// forgets it: about two seconds.
+  static const int _patience = 120;
 
   /// The images in the atlas, by cell.
   final List<_Source> _sources = [];
 
-  /// The paint that last asked for each cell (see [stamp]).
-  Int32List _stamps = Int32List(16);
+  /// The paint that last asked for each cell (see [stamp]). Paints are
+  /// counted for as long as the atlas lives, which a 32-bit number would
+  /// not do: at one count per frame it starts over after a year, and
+  /// every cell would look unused.
+  List<int> _stamps = List<int>.filled(16, 0);
 
   /// Left, top, right and bottom of every cell, border included, in atlas
   /// pixels: the texture coordinates of a quad that shows the image.
@@ -99,9 +136,17 @@ class ImageAtlas {
   ui.Paint? _smooth, _crisp;
   final List<ui.ImageShader> _shaders = [];
 
-  /// Identifies the paint in progress. A cell asked for with the current
-  /// stamp is in use and is never thrown out to make room.
+  /// The number of the paint in progress, counted from the first this
+  /// atlas took part in ([beginPaint] counts). A cell asked for with the
+  /// current stamp is in use and is never thrown out to make room.
   int stamp = 0;
+
+  /// What the painter calls the paint in progress.
+  int _paintId = -1;
+
+  /// The [stamp] at which the atlas last looked for what is no longer
+  /// drawn.
+  int _tidiedAt = 0;
 
   /// Changes whenever cells move (older images made room for a new one):
   /// texture coordinates taken before are no longer valid.
@@ -110,64 +155,94 @@ class ImageAtlas {
   /// Number of images in the atlas.
   int get length => _sources.length;
 
-  /// The cell [image] is in — it is copied in first if it is new — or a
-  /// negative number if the atlas cannot hold it (too large, wide-gamut,
-  /// or no room left among images that are all in use).
-  int cellOf(ui.Image image) {
+  /// Tells the atlas that a paint begins. [id] is any number that differs
+  /// from one paint to the next; called again with the same one (a second
+  /// run of images in the same list) it does nothing.
+  ///
+  /// Call it before anything is taken from the atlas: now and then it
+  /// drops what has not been drawn for a while, and cells move.
+  void beginPaint(int id) {
+    if (id == _paintId) return;
+    _paintId = id;
+    stamp++;
+    // What was new in the paint before last and did not come back in the
+    // last one starts over.
+    final seen = _seenBefore..clear();
+    _seenBefore = _seenNow;
+    _seenNow = seen;
+    if (stamp - _tidiedAt >= _patience) {
+      _tidiedAt = stamp;
+      _forgetUndrawn(stamp - _patience);
+    }
+  }
+
+  /// The cell [image] is in, or a negative number if it is not in the
+  /// atlas: it is new, its edge is being looked at or is opaque, it is too
+  /// large or wide-gamut, or there is no room left among images that are
+  /// all in use.
+  ///
+  /// [clearEdged] says that the outermost pixels of the image are known to
+  /// be transparent (a picture of text always has a margin), so that
+  /// nobody has to look.
+  int cellOf(ui.Image image, {required bool clearEdged}) {
     final known = _cellOf[image];
     if (known != null) {
       if (known >= 0) {
         _stamps[known] = stamp;
         return known;
       }
-      if (known == _unfit || _retryAt == 0 || stamp < _retryAt) return known;
-      // Time to see whether something has left the scene meanwhile.
-      _cellOf.removeWhere((_, cell) => cell == _noRoom);
-      _retryAt = 0;
+      return _admit(image, _waiting[image]!);
     }
-    return _add(image);
-  }
+    if (_seenNow.contains(image)) return _notYet;
+    if (!_seenBefore.remove(image)) {
+      _seenNow.add(image);
+      return _notYet;
+    }
 
-  int _add(ui.Image image) {
-    final w = image.width + 2 * border, h = image.height + 2 * border;
+    // Drawn in the last paint and in this one: it is here to stay.
+    _cellOf[image] = _notYet;
     if (image.width > maxSide ||
         image.height > maxSide ||
         image.colorSpace != ui.ColorSpace.sRGB) {
-      return _turnAway(image, _unfit);
+      _waiting[image] = _Source(null, stamp)..edge = _Source.unfit;
+      return _notYet;
     }
-    if (!_fits(w, h)) {
-      // Throw out what this paint has not drawn, if that is anything, and
-      // try again.
-      if (!_makeRoom() || !_fits(w, h)) {
-        if (_retryAt == 0) _retryAt = stamp + _retryAfter;
-        return _turnAway(image, _noRoom);
-      }
-    }
-    return _place(image, _Source(image.clone()), w, h);
-  }
-
-  int _turnAway(ui.Image image, int why) {
-    if (_cellOf.length - _sources.length >= _maxTurnedAway) {
-      _cellOf.removeWhere((_, cell) => cell < 0);
-    }
-    return _cellOf[image] = why;
-  }
-
-  /// Whether the outermost pixels of the image in [cell] are known to be
-  /// transparent. Such an image looks the same with the atlas's
-  /// transparent border around it as it does on its own, at any size and
-  /// angle; one that is opaque up to its edge does not (its edge comes out
-  /// filtered where `drawImageRect` anti-aliases it).
-  ///
-  /// The pixels have to be read back, which takes a moment: until that is
-  /// done the answer is no.
-  bool hasClearEdge(int cell) {
-    final source = _sources[cell];
-    if (source.edge == _Source.unchecked) {
-      source.edge = _Source.checking;
+    // The atlas's own handle, so that an image its owner disposes can
+    // still be read, and copied whenever the atlas is drawn again.
+    final source = _waiting[image] = _Source(image.clone(), stamp);
+    if (!clearEdged) {
       source.inspect();
+      return _notYet;
     }
-    return source.edge == _Source.clear;
+    source.edge = _Source.clear;
+    return _admit(image, source);
+  }
+
+  /// Gives a waiting image a cell if it may have one and there is room.
+  int _admit(ui.Image image, _Source source) {
+    source.asked = stamp;
+    final edge = source.edge;
+    if (edge != _Source.clear) {
+      if (edge == _Source.opaque) {
+        // Found out since it was last asked for. It is only remembered
+        // from here on, so that it is not read again.
+        source.image?.dispose();
+        source.image = null;
+        source.edge = _Source.unfit;
+      }
+      return _notYet;
+    }
+    if (stamp < source.retryAt) return _notYet;
+    final copy = source.image!;
+    final w = copy.width + 2 * border, h = copy.height + 2 * border;
+    // If it does not fit: throw out what this paint has not drawn, if that
+    // is anything, and try again.
+    if (!_fits(w, h) && !(_repack(stamp) && _fits(w, h))) {
+      source.retryAt = stamp + _patience;
+      return _notYet;
+    }
+    _waiting.remove(image);
+    return _place(image, source, w, h);
   }
 
   bool _fits(int w, int h) {
@@ -185,7 +260,7 @@ class ImageAtlas {
     }
     final cell = _sources.length;
     if (cell == _stamps.length) {
-      _stamps = Int32List(cell * 2)..setAll(0, _stamps);
+      _stamps = List<int>.filled(cell * 2, 0)..setAll(0, _stamps);
       rects = Float32List(cell * 8)..setAll(0, rects);
       sizes = Float32List(cell * 4)..setAll(0, sizes);
     }
@@ -205,14 +280,29 @@ class ImageAtlas {
     return _cellOf[key] = cell;
   }
 
-  /// Drops every image the current paint has not asked for and packs the
-  /// rest again. Returns false, having changed nothing, when there is
+  /// Forgets what no paint since [oldest] has asked for: images in the
+  /// atlas, and images that are waiting or were turned away. A scene that
+  /// swaps its images now and then would otherwise carry every one it
+  /// ever drew, long after their owners disposed them.
+  void _forgetUndrawn(int oldest) {
+    _waiting.removeWhere((image, source) {
+      if (source.asked >= oldest) return false;
+      source.image?.dispose();
+      _cellOf.remove(image);
+      return true;
+    });
+    _repack(oldest);
+  }
+
+  /// Drops every image that no paint since [oldest] has asked for — with
+  /// the current [stamp], every image this paint has not drawn — and packs
+  /// the rest again. Returns false, having changed nothing, when there is
   /// nothing to drop.
-  bool _makeRoom() {
+  bool _repack(int oldest) {
     final count = _sources.length;
     var unused = 0;
     for (var cell = 0; cell < count; cell++) {
-      if (_stamps[cell] != stamp) unused++;
+      if (_stamps[cell] < oldest) unused++;
     }
     if (unused == 0) return false;
 
@@ -221,24 +311,28 @@ class ImageAtlas {
       if (cell >= 0) keys[cell] = image;
     });
     final sources = List.of(_sources);
-    final stamps = Int32List.fromList(_stamps);
+    final stamps = List.of(_stamps);
     final oldRects = Float32List.fromList(rects);
-    // Images that found no room are forgotten too: they may fit now.
-    _cellOf.clear();
-    _retryAt = 0;
     _sources.clear();
     _x = _y = _rowHeight = 0;
     for (var cell = 0; cell < count; cell++) {
-      if (stamps[cell] != stamp) {
-        sources[cell].image.dispose();
+      final key = keys[cell]!;
+      if (stamps[cell] < oldest) {
+        sources[cell].image?.dispose();
+        _cellOf.remove(key);
         continue;
       }
-      _place(
-        keys[cell]!,
+      final moved = _place(
+        key,
         sources[cell],
         (oldRects[cell * 4 + 2] - oldRects[cell * 4]).toInt(),
         (oldRects[cell * 4 + 3] - oldRects[cell * 4 + 1]).toInt(),
       );
+      _stamps[moved] = stamps[cell];
+    }
+    // Images that found no room may fit now.
+    for (final source in _waiting.values) {
+      source.retryAt = 0;
     }
     _stale = true;
     layout++;
@@ -281,7 +375,7 @@ class ImageAtlas {
     final canvas = ui.Canvas(recorder);
     for (var cell = 0; cell < _sources.length; cell++) {
       canvas.drawImage(
-        _sources[cell].image,
+        _sources[cell].image!,
         ui.Offset(rects[cell * 4] + border, rects[cell * 4 + 1] + border),
         _copy,
       );
@@ -314,24 +408,38 @@ class ImageAtlas {
   }
 }
 
-/// One image in an [ImageAtlas].
+/// One image an [ImageAtlas] holds, or is thinking about.
 class _Source {
-  _Source(this.image);
+  _Source(this.image, this.asked);
 
   /// The atlas's own handle on the image, so that an image its owner
-  /// disposes can still be copied when the atlas is drawn again.
-  final ui.Image image;
+  /// disposes can still be copied when the atlas is drawn again; `null`
+  /// for an image that was turned away.
+  ui.Image? image;
 
-  static const int unchecked = 0, checking = 1, clear = 2, opaque = 3;
+  /// The [ImageAtlas.stamp] of the paint that last asked for the image,
+  /// for as long as it is waiting.
+  int asked;
 
-  /// What is known about the outermost pixels of [image].
-  int edge = unchecked;
+  /// The [ImageAtlas.stamp] from which an image that found no room may
+  /// try again.
+  int retryAt = 0;
+
+  /// What is known about the outermost pixels of [image]: they are being
+  /// read, they are transparent, or they are not. [unfit] is an image that
+  /// will never be in the atlas, for that or another reason.
+  static const int checking = 0, clear = 1, opaque = 2, unfit = 3;
+
+  /// One of [checking], [clear], [opaque] and [unfit].
+  int edge = checking;
 
   /// The faintest an edge pixel can be and still count as visible.
   static const int _visible = 4;
 
-  /// Reads the image back and looks at its outermost pixels.
+  /// Reads the image back and looks at its outermost pixels. That takes a
+  /// moment; [edge] says when it is done.
   void inspect() {
+    final image = this.image!;
     final width = image.width, height = image.height;
     image.toByteData().then((data) {
       if (data == null || data.lengthInBytes < width * height * 4) {

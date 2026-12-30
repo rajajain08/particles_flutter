@@ -789,10 +789,10 @@ Read it with these in mind:
 
 ### Getting the most out of it
 
-- Plain `CircularParticle`s, `RectangularParticle`s and `ConfettiParticle`s are the cheapest things to draw, by a wide margin: 32 or more in a row are one draw call. So are 32 or more `ImageParticle`s and `TextParticle`s in a row, in any mix. Rings (`strokeWidth`), paths, long thin rectangles and subclasses are drawn one by one.
+- Plain `CircularParticle`s, `RectangularParticle`s and `ConfettiParticle`s are the cheapest things to draw, by a wide margin: 32 or more in a row are one draw call. So are 32 or more `ImageParticle`s and `TextParticle`s in a row, in any mix. Rings (`strokeWidth`), paths, rectangles more than 2.5 times as long as wide, confetti with very round corners and subclasses are drawn one by one, as is everything under a blend mode that acts on transparent pixels (`src`, `srcIn`, `modulate`, …).
 - An image is batched when its outermost pixels are transparent — a sprite with a little margin, not a photo that fills its frame — and it is at most 512 px; it joins the batch a frame or two after it is first drawn.
 - Keep batchable particles together in the list: every particle of another kind in between ends a run.
-- A glow costs nothing extra inside a batch. Outside one (fewer than 32 batchable particles in a row) it is a blur per particle per frame.
+- A glow costs nothing extra inside a batch. Outside one (fewer than 32 batchable particles in a row, or a `glowSigma` under a fifth of the radius or over fifteen times it) it is a blur per particle per frame.
 - `connectDots` cost follows the number of *lines*, not particles. Keep `maxDistance` modest in dense scenes.
 - Give burst particles a `lifetime` so their pool slots are reused.
 - `flutter test tool/benchmark.dart` in the package measures the Dart side alone and needs no device.
